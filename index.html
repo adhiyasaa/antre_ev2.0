@@ -1778,7 +1778,13 @@
 
         <div class="px-4 py-3 space-y-3">
           ${list.map(st => {
-            const qCount = getStationQueueCount(st.id);
+            const stQueues = appState.queues.filter(q => q.stationId === st.id);
+            const qCount = stQueues.length;
+            const estWaitMin = qCount > 0
+              ? Math.max(...stQueues.map(q => q.waitMinutesLeft || 12)) + 6
+              : 0;
+            const readyCount = st.chargers.filter(c => c.status === 'Tersedia').length;
+
             return `
               <div class="bg-white rounded-2xl p-4 border border-slate-200/80 shadow-xs">
                 <div class="flex items-start justify-between gap-2">
@@ -1796,12 +1802,34 @@
                   </div>
                 </div>
 
-                <div class="mt-3 pt-3 border-t border-slate-100 space-y-2">
+                <!-- RINGKASAN ANTREAN RINGKAS & UI-FRIENDLY -->
+                <div class="mt-3 rounded-xl p-2.5 border ${qCount > 0 ? 'bg-amber-50/70 border-amber-200/80' : 'bg-emerald-50/70 border-emerald-200/80'}">
+                  <div class="grid grid-cols-3 gap-1.5 text-center divide-x ${qCount > 0 ? 'divide-amber-200/70' : 'divide-emerald-200/70'}">
+                    <div>
+                      <div class="text-[9.5px] font-semibold text-slate-500">Antrean</div>
+                      <div class="text-xs font-extrabold ${qCount > 0 ? 'text-amber-800' : 'text-emerald-700'} mt-0.5">
+                        ${qCount > 0 ? `${qCount} Mobil` : 'Kosong'}
+                      </div>
+                    </div>
+                    <div class="px-1">
+                      <div class="text-[9.5px] font-semibold text-slate-500">Est. Tunggu</div>
+                      <div class="text-xs font-extrabold ${qCount > 0 ? 'text-amber-800' : 'text-emerald-700'} mt-0.5">
+                        ${qCount > 0 ? `~${estWaitMin} mnt` : '0 mnt'}
+                      </div>
+                    </div>
+                    <div>
+                      <div class="text-[9.5px] font-semibold text-slate-500">Giliran Anda</div>
+                      <div class="text-xs font-extrabold text-pln-dark mt-0.5">
+                        Ke-${qCount + 1}
+                      </div>
+                    </div>
+                  </div>
+                </div>
+
+                <div class="mt-3 pt-2.5 border-t border-slate-100 space-y-2">
                   <div class="flex items-center justify-between text-[11px]">
-                    <span class="font-bold text-slate-600">Ketersediaan Charging Bay (${st.chargers.length} Unit)</span>
-                    <span class="font-bold ${qCount > 0 ? 'text-amber-600' : 'text-emerald-600'}">
-                      ${qCount > 0 ? `Smart Queue: ${qCount} (~${qCount * 12} mnt)` : 'Langsung Tersedia'}
-                    </span>
+                    <span class="font-bold text-slate-700">${st.chargers.length} Charger Pod</span>
+                    <span class="text-[10px] font-semibold text-emerald-600">${readyCount} Siap</span>
                   </div>
 
                   <div class="grid grid-cols-1 gap-1.5">
@@ -1814,25 +1842,20 @@
                           ? 'bg-red-50 text-red-700 border-red-200'
                           : 'bg-amber-50 text-amber-700 border-amber-200';
                       return `
-                        <div onclick="${isOffline ? `showToast('${ch.label} sedang dalam kalibrasi sistem (Gangguan).')` : `openBookingModal('${st.id}', '${ch.id}')`}" class="flex items-center justify-between p-2.5 rounded-xl border ${isOffline ? 'border-red-100 bg-red-50/30 opacity-65 cursor-not-allowed' : isMatch ? 'border-slate-200 bg-slate-50/70 hover:border-pln-teal cursor-pointer' : 'border-slate-100 bg-slate-50/40 opacity-75 cursor-pointer'} transition">
+                        <div onclick="${isOffline ? `showToast('${ch.label} sedang gangguan.')` : `openBookingModal('${st.id}', '${ch.id}')`}" class="flex items-center justify-between p-2.5 rounded-xl border ${isOffline ? 'border-red-100 bg-red-50/30 opacity-65 cursor-not-allowed' : isMatch ? 'border-slate-200 bg-slate-50/70 hover:border-pln-teal cursor-pointer' : 'border-slate-100 bg-slate-50/40 opacity-75 cursor-pointer'} transition">
                           <div class="flex items-center gap-2.5">
                             <div class="w-9 h-8 rounded-lg ${isOffline ? 'bg-red-200 text-red-700' : isMatch ? 'bg-pln-dark text-white' : 'bg-slate-200 text-slate-600'} flex items-center justify-center font-extrabold text-[10px]">
                               ${ch.powerKw}kW
                             </div>
                             <div>
-                              <div class="text-xs font-extrabold text-slate-800 flex items-center gap-1.5">
-                                <span>${ch.label}</span>
-                                ${!isMatch && !isOffline ? `<span class="text-[9.5px] font-bold text-red-500">(Port berbeda)</span>` : ''}
-                              </div>
-                              <div class="text-[10.5px] text-slate-500 font-medium">${ch.connector} · ${ch.tier}</div>
+                              <div class="text-xs font-extrabold text-slate-800">${ch.label}</div>
+                              <div class="text-[10.5px] text-slate-500 font-medium">${ch.connector}${!isMatch && !isOffline ? ' · Beda port' : ''}</div>
                             </div>
                           </div>
 
-                          <div class="text-right">
-                            <span class="text-[10px] font-extrabold px-2 py-0.5 rounded-full border ${badgeStyle}">
-                              ${ch.status}${ch.remMin > 0 && ch.status === 'Sedang Mengisi' ? ` (${ch.remMin}m)` : ''}
-                            </span>
-                          </div>
+                          <span class="text-[10px] font-extrabold px-2 py-0.5 rounded-full border ${badgeStyle}">
+                            ${ch.status}${ch.remMin > 0 && ch.status === 'Sedang Mengisi' ? ` · ${ch.remMin}m` : ''}
+                          </span>
                         </div>
                       `;
                     }).join('')}
@@ -1840,7 +1863,7 @@
                 </div>
 
                 <button onclick="openBookingModal('${st.id}')" class="mt-3 w-full py-2.5 rounded-xl bg-pln-dark hover:bg-pln-tealDark text-white font-bold text-xs shadow-xs transition">
-                  Pilih Charging Bay &amp; Atur Target →
+                  Pilih &amp; Booking →
                 </button>
               </div>
             `;
@@ -1886,30 +1909,81 @@
       const activeVeh = getActiveVehicle();
       const isCompatible = charger.connector === activeVeh.connector && charger.status !== 'Gangguan';
       const est = calculateEstimate(activeVeh, charger, draft);
-      const qCount = getStationQueueCount(station.id);
+      const stQueues = appState.queues.filter(q => q.stationId === station.id);
+      const qCount = stQueues.length;
       const isDirectCharge = charger.status === 'Tersedia' && qCount === 0;
+      const estWaitBeforeStart = isDirectCharge
+        ? 0
+        : qCount > 0
+          ? Math.max(...stQueues.map(q => q.waitMinutesLeft || 12)) + 6
+          : Math.max(5, charger.remMin || 10);
+      const estStartClock = new Date(Date.now() + estWaitBeforeStart * 60000).toTimeString().slice(0, 5) + ' WIB';
+      const nextQueuePreview = 'A-' + String(appState.queueSeqCounter || appState.queues.length + 1).padStart(2, '0');
 
       const container = document.getElementById('booking-modal-content');
       container.innerHTML = `
         <div class="w-10 h-1 bg-slate-300 rounded-full mx-auto mb-3"></div>
         <div class="flex items-start justify-between gap-2 mb-3">
           <div>
-            <span class="text-[10px] font-extrabold uppercase tracking-wider text-pln-teal">Konfigurasi Pengisian Daya</span>
+            <span class="text-[10px] font-extrabold uppercase tracking-wider text-pln-teal">Booking Pengisian</span>
             <h3 class="text-base font-extrabold text-slate-900 leading-tight">${station.name}</h3>
           </div>
           <button onclick="closeBookingModal()" class="w-7 h-7 rounded-full bg-slate-100 text-slate-500 font-bold text-xs flex items-center justify-center">✕</button>
         </div>
 
-        <div class="bg-slate-50 border border-slate-200 rounded-2xl p-2.5 flex items-center justify-between mb-3">
-          <div class="text-xs">
-            <span class="text-slate-500">Mobil:</span> <b class="text-slate-900">${activeVeh.name}</b>
-            <div class="text-[10.5px] text-slate-500 mt-0.5">Baterai: <b>${activeVeh.soc}%</b> · Kapasitas: <b>${activeVeh.capacity} kWh</b> · Port: <b class="text-pln-dark">${activeVeh.connector}</b></div>
+        <!-- RINGKASAN ANTREAN RINGKAS + COLLAPSIBLE LIHAT DETAIL -->
+        <div class="rounded-2xl p-3 mb-3 border ${isDirectCharge ? 'bg-emerald-50/80 border-emerald-200' : 'bg-amber-50/80 border-amber-200'}">
+          <div class="grid grid-cols-3 gap-2 text-center divide-x ${isDirectCharge ? 'divide-emerald-200' : 'divide-amber-200'}">
+            <div>
+              <div class="text-[9.5px] font-semibold text-slate-500">Antrean</div>
+              <div class="text-xs font-extrabold text-slate-900 mt-0.5">${qCount} Mobil</div>
+            </div>
+            <div>
+              <div class="text-[9.5px] font-semibold text-slate-500">Urutan Anda</div>
+              <div class="text-xs font-extrabold text-pln-dark mt-0.5">Ke-${qCount + 1} (${nextQueuePreview})</div>
+            </div>
+            <div>
+              <div class="text-[9.5px] font-semibold text-slate-500">Est. Tunggu</div>
+              <div class="text-xs font-extrabold ${isDirectCharge ? 'text-emerald-600' : 'text-amber-700'} mt-0.5">
+                ${isDirectCharge ? '0 Menit' : `~${estWaitBeforeStart} Menit`}
+              </div>
+            </div>
+          </div>
+
+          <div class="mt-2 pt-2 border-t ${isDirectCharge ? 'border-emerald-200/70' : 'border-amber-200/70'} flex items-center justify-between text-[10.5px]">
+            <span class="text-slate-600 font-semibold">${isDirectCharge ? '⚡ Langsung siap diisi' : `Mulai ± ${estStartClock}`}</span>
+            ${qCount > 0 ? `
+              <button onclick="document.getElementById('booking-queue-detail').classList.toggle('hidden')" class="font-extrabold text-pln-dark underline">
+                Lihat Detail ▾
+              </button>
+            ` : ''}
+          </div>
+
+          ${qCount > 0 ? `
+            <div id="booking-queue-detail" class="hidden mt-2 pt-2 border-t border-amber-200/60 space-y-1 text-[10.5px] text-slate-700">
+              ${stQueues.map((q, i) => `
+                <div class="flex justify-between">
+                  <span>${i + 1}. <b>${q.queueNumber}</b> · ${q.vehicleName}</span>
+                  <span class="text-slate-500">~${q.waitMinutesLeft} mnt</span>
+                </div>
+              `).join('')}
+            </div>
+          ` : ''}
+        </div>
+
+        <div class="bg-slate-50 border border-slate-200 rounded-xl px-3 py-2 flex items-center justify-between mb-3 text-xs">
+          <div>
+            <b class="text-slate-900">${activeVeh.name}</b>
+            <span class="text-slate-400 mx-1">·</span>
+            <span class="text-pln-dark font-bold">${activeVeh.connector}</span>
+            <span class="text-slate-400 mx-1">·</span>
+            <span class="text-slate-600">${activeVeh.soc}%</span>
           </div>
           <button onclick="closeBookingModal(); openVehicleSwitchModal();" class="text-[11px] font-extrabold text-pln-dark underline shrink-0">Ganti</button>
         </div>
 
-        <div class="mb-3.5">
-          <label class="block text-[11px] font-extrabold text-slate-700 mb-1.5">1. Pilih Charger Pod / Charging Bay</label>
+        <div class="mb-3">
+          <label class="block text-[11px] font-extrabold text-slate-700 mb-1.5">1. Charger Pod</label>
           <div class="grid grid-cols-2 gap-2">
             ${station.chargers.map(ch => {
               const selected = ch.id === charger.id;
@@ -1930,18 +2004,17 @@
           </div>
 
           ${!isCompatible ? `
-            <div class="mt-2 bg-red-50 border border-red-200 text-red-700 rounded-xl p-2.5 text-[11px] font-semibold flex items-start gap-2">
-              <span>⚠️</span>
-              <span><b>Tidak Dapat Dipilih:</b> Charger Pod sedang offline atau konektor (${charger.connector}) tidak cocok dengan port kendaraan aktif (${activeVeh.connector}).</span>
+            <div class="mt-2 bg-red-50 border border-red-200 text-red-700 rounded-xl p-2 text-[11px] font-bold">
+              ⚠️ Port tidak cocok (${charger.connector} ≠ ${activeVeh.connector})
             </div>
           ` : ''}
         </div>
 
-        <div class="mb-3.5">
-          <label class="block text-[11px] font-extrabold text-slate-700 mb-1.5">2. Pilih Target Pengisian Daya</label>
+        <div class="mb-3">
+          <label class="block text-[11px] font-extrabold text-slate-700 mb-1.5">2. Target Pengisian</label>
           <div class="grid grid-cols-3 gap-1.5 bg-slate-100 p-1 rounded-xl mb-2.5">
             <button onclick="appState.bookingDraft.mode='soc'; renderBookingModalContent();" class="py-1.5 rounded-lg text-[11px] font-extrabold transition ${draft.mode === 'soc' ? 'bg-white text-pln-dark shadow-xs' : 'text-slate-500'}">
-              Target % (SoC)
+              Target %
             </button>
             <button onclick="appState.bookingDraft.mode='kwh'; renderBookingModalContent();" class="py-1.5 rounded-lg text-[11px] font-extrabold transition ${draft.mode === 'kwh' ? 'bg-white text-pln-dark shadow-xs' : 'text-slate-500'}">
               Paket kWh
@@ -2007,29 +2080,24 @@
         </div>
 
         <div class="bg-gradient-to-br from-slate-900 to-pln-dark text-white rounded-2xl p-3.5 mb-4">
-          <div class="text-[10px] font-extrabold uppercase tracking-wider text-pln-gold mb-2">Estimasi Pengisian Daya</div>
-          <div class="grid grid-cols-2 gap-y-2 text-xs">
+          <div class="flex items-center justify-between mb-1.5">
+            <span class="text-[10px] font-extrabold uppercase tracking-wider text-pln-gold">Estimasi Pengisian Daya</span>
+            <span class="text-[10px] text-cyan-200 font-semibold">Selesai ± ${est.finishTimeStr}</span>
+          </div>
+          <div class="flex items-center justify-between">
             <div>
-              <div class="text-slate-300 text-[10.5px]">Energi &amp; Target Baterai</div>
-              <div class="font-extrabold">${est.kwhNeeded} kWh (→ ${est.targetSoc}%)</div>
+              <div class="text-[10px] text-slate-300 font-semibold">Energi &amp; Durasi</div>
+              <div class="text-xs font-extrabold mt-0.5">${est.kwhNeeded} kWh (→ ${est.targetSoc}%) · ~${est.durationMin} mnt</div>
             </div>
             <div class="text-right">
-              <div class="text-slate-300 text-[10.5px]">Estimasi Durasi</div>
-              <div class="font-extrabold">${est.durationMin} Menit (${est.finishTimeStr})</div>
-            </div>
-            <div class="pt-2 border-t border-white/15">
-              <div class="text-slate-300 text-[10.5px]">Tarif + Layanan</div>
-              <div class="font-semibold text-[11px]">${formatRp(appState.tariffPerKwh)}/kWh + Rp 2.500</div>
-            </div>
-            <div class="pt-2 border-t border-white/15 text-right">
-              <div class="text-slate-300 text-[10.5px]">Estimasi Biaya Total</div>
+              <div class="text-[10px] text-slate-300 font-semibold">Total Biaya</div>
               <div class="text-base font-extrabold text-pln-gold">${formatRp(est.totalCost)}</div>
             </div>
           </div>
         </div>
 
         <button ${!isCompatible ? 'disabled' : ''} onclick="confirmBookingOrQueue()" class="w-full py-3.5 rounded-full font-extrabold text-sm shadow-lg transition ${!isCompatible ? 'bg-slate-300 text-slate-500 cursor-not-allowed' : 'bg-pln-teal hover:bg-pln-tealDark text-white'}">
-          ${isDirectCharge ? `⚡ Aktifkan ${charger.label} Sekarang` : `🎫 Ambil Smart Queue Pass (${qCount + 1} di Hub)`}
+          ${isDirectCharge ? `⚡ Mulai Charging Sekarang` : `🎫 Ambil Antrean Ke-${qCount + 1}`}
         </button>
       `;
     }
