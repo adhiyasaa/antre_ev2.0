@@ -39,6 +39,25 @@
       min-height: 100dvh;
       font-family: 'Plus Jakarta Sans', sans-serif;
     }
+    @media (max-width: 639px) {
+      html,
+      body {
+        width: 100%;
+        height: 100dvh;
+        min-height: 100dvh;
+        overflow: hidden;
+      }
+      body {
+        background: #EAF4FA;
+      }
+      #user-mode-wrapper,
+      #app-shell {
+        min-height: 0;
+      }
+      #status-bar {
+        display: none;
+      }
+    }
     .no-scrollbar::-webkit-scrollbar {
       display: none;
     }
@@ -241,37 +260,6 @@
 
       <!-- DYNAMIC VIEWPORT CONTAINER -->
       <main id="main-viewport" class="flex-1 overflow-y-auto no-scrollbar pb-24 relative"></main>
-
-      <!-- FLOATING ROBOT HELP BUTTON -->
-      <button id="floating-mascot" onclick="showOutOfScopeModal('Asisten Virtual & Call Center PLN 123', 'Layanan live chat asisten robot virtual PLN 24 jam dan sambungan telepon langsung ke Contact Center PLN 123 untuk gangguan kelistrikan maupun kendala teknis di lapangan.')" class="hidden absolute right-3 bottom-24 z-20 flex flex-col items-center group focus:outline-none">
-        <div class="w-14 h-14 rounded-full bg-gradient-to-br from-[#063954] via-[#0B638E] to-[#1982A3] border-2 border-pln-gold shadow-[0_8px_20px_rgba(6,57,84,0.45)] flex items-center justify-center float-anim group-hover:scale-105 transition overflow-hidden">
-          <svg class="w-11 h-11" viewBox="0 0 64 64" fill="none">
-            <!-- Antenna -->
-            <line x1="32" y1="7" x2="32" y2="14" stroke="#FFD100" stroke-width="3" stroke-linecap="round"/>
-            <circle cx="32" cy="6" r="3.5" fill="#FFD100"/>
-            <!-- Ear Pods -->
-            <rect x="9" y="26" width="5" height="12" rx="2.5" fill="#FFD100"/>
-            <rect x="50" y="26" width="5" height="12" rx="2.5" fill="#FFD100"/>
-            <!-- Robot Head -->
-            <rect x="14" y="15" width="36" height="30" rx="11" fill="#F8FAFC" stroke="#BAE6FD" stroke-width="2"/>
-            <!-- Digital Visor -->
-            <rect x="19" y="22" width="26" height="14" rx="6" fill="#0F172A"/>
-            <!-- Glowing Cyan Eyes -->
-            <circle cx="26.5" cy="29" r="3" fill="#22D3EE"/>
-            <circle cx="37.5" cy="29" r="3" fill="#22D3EE"/>
-            <circle cx="27.3" cy="28.2" r="1" fill="#FFFFFF"/>
-            <circle cx="38.3" cy="28.2" r="1" fill="#FFFFFF"/>
-            <!-- Friendly Smile -->
-            <path d="M27 39.5C29 41.5 35 41.5 37 39.5" stroke="#0B638E" stroke-width="2.2" stroke-linecap="round"/>
-            <!-- Neck & Shoulders -->
-            <rect x="26" y="46" width="12" height="4" rx="2" fill="#94A3B8"/>
-            <path d="M18 57C18 52.5 23 50 32 50C41 50 46 52.5 46 57" fill="#38BDF8"/>
-          </svg>
-        </div>
-        <span class="-mt-2 bg-gradient-to-r from-[#0B638E] to-[#2AA3A6] text-white text-[9.5px] font-extrabold px-2.5 py-1 rounded-xl shadow-md leading-tight text-center border border-white/40">
-          Butuh<br>bantuan?
-        </span>
-      </button>
 
       <!-- BOTTOM NAVIGATION BAR -->
       <nav class="h-20 bg-white/85 backdrop-blur-xl border-t border-white/80 px-2 pb-2 pt-1 grid grid-cols-5 items-center z-30 shrink-0 shadow-[0_-8px_25px_rgba(11,99,142,0.08)]">
@@ -1202,15 +1190,12 @@
       });
 
       const statusBar = document.getElementById('status-bar');
-      const mascot = document.getElementById('floating-mascot');
       const vp = document.getElementById('main-viewport');
       if (tab === 'home') {
         statusBar.className = 'h-10 px-6 pt-2 flex items-center justify-between text-xs font-bold z-30 transition-colors duration-200 text-white bg-[#0B638E] shrink-0';
-        if (mascot) mascot.classList.remove('hidden');
         if (vp) vp.className = 'flex-1 overflow-y-auto no-scrollbar pb-0 relative';
       } else {
         statusBar.className = 'h-10 px-6 pt-2 flex items-center justify-between text-xs font-bold z-30 transition-colors duration-200 text-slate-900 bg-white shrink-0';
-        if (mascot) mascot.classList.add('hidden');
         if (vp) vp.className = 'flex-1 overflow-y-auto no-scrollbar pb-24 relative';
       }
 
