@@ -107,9 +107,24 @@
       pointer-events: none;
     }
     .glass-surface {
-      background: linear-gradient(160deg, rgba(255,255,255,0.97) 0%, rgba(244,249,253,0.94) 100%);
+      background: linear-gradient(155deg, rgba(255, 255, 255, 0.88) 0%, rgba(240, 248, 255, 0.78) 100%);
+      backdrop-filter: blur(16px);
+      -webkit-backdrop-filter: blur(16px);
+      box-shadow: 0 12px 32px rgba(7, 64, 96, 0.12), inset 0 1.5px 0 rgba(255, 255, 255, 0.95);
+    }
+    .glass-card {
+      background: rgba(255, 255, 255, 0.78);
+      backdrop-filter: blur(14px);
+      -webkit-backdrop-filter: blur(14px);
+      border: 1px solid rgba(255, 255, 255, 0.85);
+      box-shadow: 0 8px 24px rgba(15, 23, 42, 0.06), inset 0 1px 0 rgba(255, 255, 255, 0.9);
+    }
+    .glass-pill {
+      background: rgba(255, 255, 255, 0.82);
       backdrop-filter: blur(12px);
-      box-shadow: 0 12px 30px rgba(7, 64, 96, 0.14), inset 0 1px 0 rgba(255, 255, 255, 1);
+      -webkit-backdrop-filter: blur(12px);
+      border: 1px solid rgba(255, 255, 255, 0.9);
+      box-shadow: 0 4px 12px rgba(15, 23, 42, 0.04);
     }
     .hero-luxury-bg {
       background: radial-gradient(circle at 85% 15%, rgba(0, 212, 255, 0.35) 0%, transparent 45%),
@@ -156,13 +171,13 @@
 </head>
 <body class="flex flex-col items-center justify-start sm:justify-center sm:p-4">
 
-  <!-- UNIFIED MODE SWITCHER BAR (USER APP VS ADMIN OPERATOR SPKLU) -->
-  <div class="w-full max-w-5xl bg-slate-900/90 backdrop-blur-md border border-slate-700/80 px-3 py-2 sm:rounded-2xl sm:mb-3 flex flex-wrap items-center justify-between gap-2 z-40 shadow-xl shrink-0">
+  <!-- UNIFIED MODE SWITCHER BAR (DESKTOP TOP BAR, HIDDEN ON MOBILE FOR CLEAN VIEW) -->
+  <div class="hidden sm:flex w-full max-w-5xl bg-slate-900/90 backdrop-blur-md border border-slate-700/80 px-3 py-2 rounded-2xl mb-3 flex-wrap items-center justify-between gap-2 z-40 shadow-xl shrink-0">
     <div class="flex items-center gap-2">
       <div class="w-7 h-7 rounded-lg bg-gradient-to-tr from-pln-dark to-pln-blue flex items-center justify-center text-pln-gold font-extrabold text-xs shadow">⚡</div>
       <div>
         <div class="text-xs font-extrabold text-white leading-tight">AntreEV 2.0 <span class="text-pln-gold">Unified Prototype</span></div>
-        <div class="text-[10px] text-slate-400 hidden sm:block">Sinkronisasi Real-Time Aplikasi Pengguna &amp; Operator SPKLU</div>
+        <div class="text-[10px] text-slate-400">Sinkronisasi Real-Time Aplikasi Pengguna &amp; Operator SPKLU</div>
       </div>
     </div>
 
@@ -181,11 +196,30 @@
     </button>
   </div>
 
+  <!-- MOBILE FLOATING COLLAPSIBLE MODE SWITCHER (BOTTOM-LEFT, DISCREET) -->
+  <div class="sm:hidden fixed bottom-[88px] left-3 z-50 flex flex-col items-start gap-1.5">
+    <div id="mobile-mode-drawer" class="hidden bg-slate-900/95 backdrop-blur-xl border border-slate-700/80 p-1.5 rounded-2xl shadow-2xl flex flex-col gap-1 min-w-[155px]">
+      <button id="mob-btn-user" onclick="switchAppMode('user'); document.getElementById('mobile-mode-drawer').classList.add('hidden');" class="px-3 py-2 rounded-xl text-[11px] font-extrabold text-left flex items-center justify-between bg-pln-teal text-white">
+        <span>📱 App Pengguna</span>
+      </button>
+      <button id="mob-btn-admin" onclick="switchAppMode('admin'); document.getElementById('mobile-mode-drawer').classList.add('hidden');" class="px-3 py-2 rounded-xl text-[11px] font-extrabold text-left flex items-center justify-between text-slate-200 hover:bg-slate-800">
+        <span>🖥️ Admin SPKLU</span>
+        <span id="mob-admin-live-count" class="px-1.5 py-0.2 rounded-full bg-pln-gold text-slate-900 text-[9px] font-extrabold">0</span>
+      </button>
+      <button onclick="resetDemoState(); document.getElementById('mobile-mode-drawer').classList.add('hidden');" class="px-3 py-1.5 rounded-xl text-[10.5px] font-bold text-left text-red-300 hover:bg-red-950/60 border-t border-slate-800 mt-0.5 pt-1.5">
+        ↻ Reset Demo
+      </button>
+    </div>
+    <button onclick="document.getElementById('mobile-mode-drawer').classList.toggle('hidden')" class="w-9 h-9 rounded-full bg-slate-900/75 hover:bg-slate-900 backdrop-blur-md border border-white/25 text-white shadow-lg flex items-center justify-center text-xs transition active:scale-95" title="Ganti Mode App / Admin">
+      <span id="mob-mode-trigger-icon">⚙️</span>
+    </button>
+  </div>
+
   <!-- =======================================================================
        1. USER MOBILE APP SHELL (PLN MOBILE — ANTREEV 2.0)
        ======================================================================= -->
   <div id="user-mode-wrapper" class="w-full flex justify-center flex-1 sm:flex-initial">
-    <div id="app-shell" class="w-full max-w-md h-[calc(100dvh-52px)] sm:h-[810px] bg-pln-bg sm:rounded-[40px] sm:border-[8px] sm:border-slate-800/90 shadow-[0_25px_70px_rgba(0,0,0,0.65)] overflow-hidden relative flex flex-col">
+    <div id="app-shell" class="w-full max-w-md h-[100dvh] sm:h-[810px] bg-gradient-to-b from-[#EAF4FA] via-[#F2F7FB] to-[#E6F1F8] sm:rounded-[42px] sm:border-[8px] sm:border-slate-800/90 shadow-[0_25px_70px_rgba(0,0,0,0.65)] overflow-hidden relative flex flex-col">
 
       <!-- TOP STATUS BAR -->
       <div id="status-bar" class="h-10 px-6 pt-2 flex items-center justify-between text-xs font-bold z-30 transition-colors duration-200 text-white bg-[#0B638E] shrink-0">
@@ -240,7 +274,7 @@
       </button>
 
       <!-- BOTTOM NAVIGATION BAR -->
-      <nav class="h-20 bg-white border-t border-slate-200/80 px-2 pb-2 pt-1 grid grid-cols-5 items-center z-30 shrink-0 shadow-[0_-4px_20px_rgba(0,0,0,0.05)]">
+      <nav class="h-20 bg-white/85 backdrop-blur-xl border-t border-white/80 px-2 pb-2 pt-1 grid grid-cols-5 items-center z-30 shrink-0 shadow-[0_-8px_25px_rgba(11,99,142,0.08)]">
         <button onclick="switchTab('home')" data-tab="home" class="nav-btn flex flex-col items-center justify-center gap-1 text-[#2AA3A6] transition">
           <svg class="w-5 h-5" fill="currentColor" viewBox="0 0 24 24"><path d="M3 10.5L12 3l9 7.5V20a1 1 0 0 1-1 1h-5v-6H9v6H4a1 1 0 0 1-1-1v-9.5z"/></svg>
           <span class="text-[10.5px] font-bold">Beranda</span>
@@ -457,7 +491,7 @@
   <!-- =======================================================================
        2. ADMIN COMMAND CENTER SPKLU DASHBOARD (SYNCHRONIZED REAL-TIME)
        ======================================================================= -->
-  <div id="admin-mode-wrapper" class="hidden w-full max-w-5xl h-[calc(100dvh-52px)] sm:h-[810px] bg-slate-50 sm:rounded-3xl border border-slate-200 shadow-2xl overflow-hidden flex flex-col">
+  <div id="admin-mode-wrapper" class="hidden w-full max-w-5xl h-[100dvh] sm:h-[810px] bg-slate-50 sm:rounded-3xl border border-slate-200 shadow-2xl overflow-hidden flex flex-col">
     <div class="bg-gradient-to-r from-pln-dark via-[#006D96] to-pln-teal text-white px-5 py-4 flex flex-wrap items-center justify-between gap-3 shrink-0">
       <div>
         <div class="flex items-center gap-2">
@@ -952,6 +986,8 @@
     function updateTopBadges() {
       const adminCountEl = document.getElementById('admin-live-count');
       if (adminCountEl) adminCountEl.textContent = appState.queues.length;
+      const mobAdminCountEl = document.getElementById('mob-admin-live-count');
+      if (mobAdminCountEl) mobAdminCountEl.textContent = appState.queues.length;
 
       const userQueueBadge = document.getElementById('live-queue-badge');
       if (userQueueBadge) {
@@ -1123,19 +1159,28 @@
       const adminWrapper = document.getElementById('admin-mode-wrapper');
       const btnUser = document.getElementById('mode-btn-user');
       const btnAdmin = document.getElementById('mode-btn-admin');
+      const mobBtnUser = document.getElementById('mob-btn-user');
+      const mobBtnAdmin = document.getElementById('mob-btn-admin');
+      const mobIcon = document.getElementById('mob-mode-trigger-icon');
 
       if (mode === 'admin') {
         userWrapper.classList.add('hidden');
         adminWrapper.classList.remove('hidden');
-        btnAdmin.className = 'px-3 py-1.5 rounded-lg text-[11px] font-extrabold transition flex items-center gap-1.5 bg-pln-teal text-white shadow';
-        btnUser.className = 'px-3 py-1.5 rounded-lg text-[11px] font-extrabold transition flex items-center gap-1.5 text-slate-300 hover:text-white';
+        if (btnAdmin) btnAdmin.className = 'px-3 py-1.5 rounded-lg text-[11px] font-extrabold transition flex items-center gap-1.5 bg-pln-teal text-white shadow';
+        if (btnUser) btnUser.className = 'px-3 py-1.5 rounded-lg text-[11px] font-extrabold transition flex items-center gap-1.5 text-slate-300 hover:text-white';
+        if (mobBtnAdmin) mobBtnAdmin.className = 'px-3 py-2 rounded-xl text-[11px] font-extrabold text-left flex items-center justify-between bg-pln-teal text-white';
+        if (mobBtnUser) mobBtnUser.className = 'px-3 py-2 rounded-xl text-[11px] font-extrabold text-left flex items-center justify-between text-slate-200 hover:bg-slate-800';
+        if (mobIcon) mobIcon.textContent = '🖥️';
         populateAdminStationDropdown();
         renderAdminDashboard();
       } else {
         adminWrapper.classList.add('hidden');
         userWrapper.classList.remove('hidden');
-        btnUser.className = 'px-3 py-1.5 rounded-lg text-[11px] font-extrabold transition flex items-center gap-1.5 bg-pln-teal text-white shadow';
-        btnAdmin.className = 'px-3 py-1.5 rounded-lg text-[11px] font-extrabold transition flex items-center gap-1.5 text-slate-300 hover:text-white';
+        if (btnUser) btnUser.className = 'px-3 py-1.5 rounded-lg text-[11px] font-extrabold transition flex items-center gap-1.5 bg-pln-teal text-white shadow';
+        if (btnAdmin) btnAdmin.className = 'px-3 py-1.5 rounded-lg text-[11px] font-extrabold transition flex items-center gap-1.5 text-slate-300 hover:text-white';
+        if (mobBtnUser) mobBtnUser.className = 'px-3 py-2 rounded-xl text-[11px] font-extrabold text-left flex items-center justify-between bg-pln-teal text-white';
+        if (mobBtnAdmin) mobBtnAdmin.className = 'px-3 py-2 rounded-xl text-[11px] font-extrabold text-left flex items-center justify-between text-slate-200 hover:bg-slate-800';
+        if (mobIcon) mobIcon.textContent = '⚙️';
         switchTab(appState.activeTab || 'home');
       }
     }
@@ -1411,10 +1456,10 @@
                 <button onclick="scrollHistoryCarouselTo(${idx})" class="hist-dot ${idx === 0 ? 'w-5 h-1.5 bg-pln-gold shadow-[0_0_8px_#FFD100]' : 'w-1.5 h-1.5 bg-white/45'} rounded-full transition-all duration-300" aria-label="Slide ${idx + 1}"></button>
               `).join('')}
               <button onclick="scrollHistoryCarouselTo(${historyList.length})" class="hist-dot w-1.5 h-1.5 rounded-full bg-white/45 transition-all duration-300" aria-label="Garasi EV"></button>
-              <span class="text-[10px] text-cyan-100/90 font-semibold ml-1.5">Geser untuk history lain →</span>
+              <span class="text-[10px] text-cyan-100/90 font-semibold ml-1.5">Geser riwayat →</span>
             </div>
             <button onclick="switchTab('profile')" class="font-extrabold text-[11.5px] text-pln-gold flex items-center gap-1 hover:underline">
-              <span>Lihat Semua</span>
+              <span>Semua</span>
               <span>›</span>
             </button>
           </div>
@@ -1422,8 +1467,8 @@
 
         <!-- HORIZONTAL PILLS STRIP -->
         <div class="px-4 pt-3 pb-1 flex items-center gap-2 overflow-x-auto no-scrollbar">
-          <div class="bg-white border border-slate-200/90 rounded-xl px-3 py-2 flex items-center gap-2 shrink-0 shadow-xs">
-            <button onclick="topUpWalletSim()" class="text-xs font-extrabold text-slate-800" title="Klik untuk simulasi isi saldo">
+          <div class="glass-pill rounded-full px-3.5 py-2 flex items-center gap-2 shrink-0">
+            <button onclick="topUpWalletSim()" class="text-xs font-extrabold text-slate-800" title="Top-Up Simulasi">
               Saldo ${saldoDisplay}
             </button>
             <button onclick="appState.hideSaldo = !appState.hideSaldo; saveState(); renderViewport();" class="text-slate-500 hover:text-slate-800">
@@ -1431,19 +1476,19 @@
             </button>
           </div>
 
-          <button onclick="switchTab('rewards')" class="bg-white border border-amber-200/80 rounded-xl px-3 py-2 flex items-center gap-1.5 shrink-0 shadow-xs hover:border-amber-400 transition">
+          <button onclick="switchTab('rewards')" class="glass-pill rounded-full px-3.5 py-2 flex items-center gap-1.5 shrink-0 hover:border-amber-300 transition">
             <span class="w-4 h-4 rounded-full bg-gradient-to-tr from-amber-500 to-yellow-300 text-white text-[9px] font-black flex items-center justify-center shadow-2xs">⚡</span>
-            <span class="text-xs font-extrabold text-slate-800">Point ${appState.plnPoints}</span>
+            <span class="text-xs font-extrabold text-slate-800">${appState.plnPoints} Poin</span>
           </button>
 
-          <button onclick="switchTab('rewards')" class="bg-white border border-sky-200/80 rounded-xl px-3 py-2 flex items-center gap-1.5 shrink-0 shadow-xs hover:border-sky-400 transition">
-            <span class="w-4 h-4 rounded bg-gradient-to-tr from-sky-600 to-cyan-400 text-white text-[9px] font-bold flex items-center justify-center">🎟️</span>
-            <span class="text-xs font-extrabold text-slate-800">Voucher ${appState.voucherCount}</span>
+          <button onclick="switchTab('rewards')" class="glass-pill rounded-full px-3.5 py-2 flex items-center gap-1.5 shrink-0 hover:border-sky-300 transition">
+            <span class="w-4 h-4 rounded-full bg-gradient-to-tr from-sky-600 to-cyan-400 text-white text-[9px] font-bold flex items-center justify-center">🎟️</span>
+            <span class="text-xs font-extrabold text-slate-800">${appState.voucherCount} Voucher</span>
           </button>
 
-          <button onclick="switchTab('vehicles')" class="bg-gradient-to-r from-emerald-50 to-teal-50 border border-emerald-200 rounded-xl px-3 py-2 flex items-center gap-1.5 shrink-0 shadow-xs hover:brightness-95 transition">
+          <button onclick="switchTab('vehicles')" class="glass-pill rounded-full px-3.5 py-2 flex items-center gap-1.5 shrink-0 border-emerald-200/80 hover:brightness-95 transition">
             <span class="w-4 h-4 rounded-full bg-emerald-600 text-white text-[8px] font-black flex items-center justify-center">EV</span>
-            <span class="text-xs font-extrabold text-emerald-800">EV (${appState.vehicles.length})</span>
+            <span class="text-xs font-extrabold text-emerald-800">${appState.vehicles.length} Mobil</span>
           </button>
         </div>
 
@@ -1778,25 +1823,25 @@
       ];
 
       return `
-        <div class="bg-white px-4 pt-3 pb-3 border-b border-slate-100 sticky top-0 z-20">
-          <div class="flex items-center justify-between mb-2.5">
-            <div>
-              <h1 class="text-base font-extrabold text-slate-900">Pilih Charging Hub SPKLU</h1>
-              <p class="text-[11px] text-slate-500">Port mobil aktif: <b class="text-pln-dark">${activeVeh.connector}</b> (${activeVeh.name})</p>
+        <div class="bg-white/80 backdrop-blur-xl px-4 pt-3 pb-3 border-b border-white/80 sticky top-0 z-20 shadow-[0_4px_20px_rgba(11,99,142,0.06)]">
+          <div class="flex items-center justify-between gap-2 mb-2.5">
+            <div class="min-w-0">
+              <h1 class="text-base font-extrabold text-slate-900">SPKLU Terdekat</h1>
+              <p class="text-[11px] text-slate-500 truncate"><b class="text-pln-dark">${activeVeh.connector}</b> · ${activeVeh.name}</p>
             </div>
-            <button onclick="openVehicleSwitchModal()" class="text-[11px] font-extrabold bg-pln-bg text-pln-dark px-2.5 py-1.5 rounded-xl border border-slate-200">
+            <button onclick="openVehicleSwitchModal()" class="text-[11px] font-extrabold glass-pill text-pln-dark px-3 py-1.5 rounded-full shrink-0">
               ${activeVeh.plate} ▾
             </button>
           </div>
 
           <div class="relative">
-            <input type="text" value="${appState.spkluSearch}" oninput="appState.spkluSearch = this.value; renderViewport();" placeholder="Cari Charging Hub, mall, atau rest area..." class="w-full bg-slate-100 text-xs font-semibold text-slate-800 rounded-xl pl-9 pr-4 py-2.5 focus:outline-none focus:ring-2 focus:ring-pln-teal" />
-            <svg class="w-4 h-4 text-slate-400 absolute left-3 top-2.5" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z"/></svg>
+            <input type="text" value="${appState.spkluSearch}" oninput="appState.spkluSearch = this.value; renderViewport();" placeholder="Cari SPKLU..." class="w-full bg-white/85 border border-slate-200/70 text-xs font-semibold text-slate-800 rounded-full pl-9 pr-4 py-2.5 focus:outline-none focus:ring-2 focus:ring-pln-teal shadow-2xs" />
+            <svg class="w-4 h-4 text-slate-400 absolute left-3.5 top-2.5" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z"/></svg>
           </div>
 
           <div class="flex gap-1.5 overflow-x-auto no-scrollbar mt-2.5">
             ${filters.map(f => `
-              <button onclick="appState.spkluFilter='${f.id}'; renderViewport();" class="px-3 py-1.5 rounded-full text-[11px] font-bold shrink-0 transition ${appState.spkluFilter === f.id ? 'bg-pln-dark text-white shadow-xs' : 'bg-slate-100 text-slate-600 hover:bg-slate-200'}">
+              <button onclick="appState.spkluFilter='${f.id}'; renderViewport();" class="px-3.5 py-1.5 rounded-full text-[11px] font-bold shrink-0 transition ${appState.spkluFilter === f.id ? 'bg-gradient-to-r from-[#0B638E] to-[#2AA3A6] text-white shadow-sm' : 'glass-pill text-slate-600 hover:text-pln-dark'}">
                 ${f.label}
               </button>
             `).join('')}
@@ -1804,129 +1849,110 @@
         </div>
 
         <div class="px-4 pt-3">
-          <div class="rounded-2xl bg-gradient-to-r from-[#E0F2FE] via-[#CCFBF1] to-[#E0F2FE] border border-teal-200/80 p-3 flex items-center justify-between">
+          <div class="rounded-3xl glass-card bg-gradient-to-r from-[#E0F2FE]/80 via-white/80 to-[#CCFBF1]/80 p-3 flex items-center justify-between">
             <div class="flex items-center gap-2.5">
-              <div class="w-9 h-9 rounded-xl bg-pln-dark text-white flex items-center justify-center font-bold text-sm shadow">📍</div>
+              <div class="w-9 h-9 rounded-2xl bg-gradient-to-br from-[#0B638E] to-[#2AA3A6] text-white flex items-center justify-center font-bold text-sm shadow-sm">📍</div>
               <div>
-                <div class="text-xs font-extrabold text-slate-900">Jakarta &amp; Sekitarnya (${list.length} Charging Hub)</div>
-                <div class="text-[10.5px] text-slate-600">Tarif Energi Aktif: <b>${formatRp(appState.tariffPerKwh)} / kWh</b></div>
+                <div class="text-xs font-extrabold text-slate-900">${list.length} Lokasi SPKLU</div>
+                <div class="text-[10.5px] text-slate-600">Tarif: <b>${formatRp(appState.tariffPerKwh)}/kWh</b></div>
               </div>
             </div>
-            <button onclick="showOutOfScopeModal('Navigasi GPS Turn-by-Turn', 'Membuka rute navigasi langsung di Google Maps / Apple Maps menuju titik koordinat Charging Hub SPKLU terpilih.')" class="text-[11px] font-extrabold bg-white text-pln-dark px-2.5 py-1.5 rounded-xl shadow-xs border border-slate-200">
-              Peta GPS
+            <button onclick="showOutOfScopeModal('Navigasi GPS', 'Membuka rute navigasi langsung di Google Maps / Apple Maps menuju titik koordinat SPKLU terpilih.')" class="text-[11px] font-extrabold bg-white/90 text-pln-dark px-3 py-1.5 rounded-full shadow-2xs border border-white">
+              Peta
             </button>
           </div>
         </div>
 
-        <div class="px-4 py-3 space-y-3">
+        <div class="px-4 py-3 space-y-3.5">
           ${list.map(st => {
             const summary = getStationCustomerSummary(st, activeVeh);
 
             return `
-              <div class="bg-white rounded-2xl p-4 border ${summary.canStartImmediately ? 'border-emerald-300/90' : 'border-slate-200/80'} shadow-xs">
+              <div class="glass-card rounded-3xl p-4 ${summary.canStartImmediately ? 'ring-1 ring-emerald-300/80' : ''}">
                 <div class="flex items-start justify-between gap-2">
-                  <div>
+                  <div class="min-w-0">
                     <div class="flex items-center gap-1.5 flex-wrap">
-                      <span class="text-[10px] font-extrabold bg-pln-dark text-white px-2 py-0.5 rounded">PLN HUB</span>
                       ${summary.canStartImmediately
-                        ? `<span class="text-[10px] font-extrabold bg-emerald-100 text-emerald-800 px-2 py-0.5 rounded-full">⚡ ${summary.idleCompatCount} Port ${activeVeh.connector} Kosong</span>`
-                        : summary.allIdleCount > 0
-                          ? `<span class="text-[10px] font-extrabold bg-amber-100 text-amber-800 px-2 py-0.5 rounded-full">⚠️ Port ${activeVeh.connector} Penuh</span>`
-                          : `<span class="text-[10px] font-extrabold bg-amber-100 text-amber-800 px-2 py-0.5 rounded-full">⏳ Semua Port Terisi</span>`
+                        ? `<span class="text-[10px] font-extrabold bg-emerald-500/15 text-emerald-800 px-2.5 py-0.5 rounded-full">● ${summary.idleCompatCount} Tersedia</span>`
+                        : `<span class="text-[10px] font-extrabold bg-amber-500/15 text-amber-800 px-2.5 py-0.5 rounded-full">⏳ Antre ~${summary.fastestWaitMin}m</span>`
                       }
                       <span class="text-[11px] font-bold text-amber-500">★ ${st.rating}</span>
+                      <span class="text-[10px] font-semibold text-slate-400">· ${st.hours}</span>
                     </div>
-                    <h3 class="text-sm font-extrabold text-slate-900 mt-1">${st.name}</h3>
-                    <p class="text-[11px] text-slate-500 mt-0.5">${st.address}</p>
+                    <h3 class="text-sm font-extrabold text-slate-900 mt-1.5 leading-snug">${st.name}</h3>
+                    <p class="text-[11px] text-slate-500 mt-0.5 truncate">${st.address}</p>
                   </div>
-                  <div class="text-right shrink-0">
-                    <div class="text-xs font-extrabold text-pln-dark bg-cyan-50 px-2.5 py-1 rounded-full">${st.distance} km</div>
-                    <div class="text-[10px] font-semibold text-emerald-600 mt-1">${st.hours}</div>
-                  </div>
+                  <div class="text-xs font-extrabold text-pln-dark bg-sky-500/10 px-2.5 py-1 rounded-full shrink-0">${st.distance} km</div>
                 </div>
 
-                <!-- RINGKASAN STATUS PORT & ANTREAN -->
-                <div class="mt-3 rounded-xl p-2.5 border ${summary.canStartImmediately ? 'bg-emerald-50/80 border-emerald-200' : 'bg-amber-50/75 border-amber-200'}">
-                  <div class="grid grid-cols-3 gap-1.5 text-center divide-x ${summary.canStartImmediately ? 'divide-emerald-200' : 'divide-amber-200'}">
+                <!-- RINGKASAN STATUS SINGKAT -->
+                <div class="mt-3 rounded-2xl p-2.5 backdrop-blur-xs ${summary.canStartImmediately ? 'bg-emerald-500/10 border border-emerald-200/70' : 'bg-amber-500/10 border border-amber-200/70'}">
+                  <div class="grid grid-cols-3 gap-1 text-center divide-x ${summary.canStartImmediately ? 'divide-emerald-200/70' : 'divide-amber-200/70'}">
                     <div>
-                      <div class="text-[9.5px] font-semibold text-slate-500">Port ${activeVeh.connector} Siap</div>
+                      <div class="text-[9.5px] font-semibold text-slate-500">${activeVeh.connector} Siap</div>
                       <div class="text-xs font-extrabold ${summary.canStartImmediately ? 'text-emerald-700' : 'text-amber-800'} mt-0.5">
-                        ${summary.idleCompatCount} dari ${summary.compatCount} Unit
-                      </div>
-                    </div>
-                    <div class="px-1">
-                      <div class="text-[9.5px] font-semibold text-slate-500">Est. Tunggu</div>
-                      <div class="text-xs font-extrabold ${summary.canStartImmediately ? 'text-emerald-700' : 'text-amber-800'} mt-0.5">
-                        ${summary.canStartImmediately ? '0 mnt (Langsung)' : `~${summary.fastestWaitMin} mnt`}
+                        ${summary.idleCompatCount}/${summary.compatCount} Unit
                       </div>
                     </div>
                     <div>
-                      <div class="text-[9.5px] font-semibold text-slate-500">Antrean Hub</div>
+                      <div class="text-[9.5px] font-semibold text-slate-500">Tunggu</div>
+                      <div class="text-xs font-extrabold ${summary.canStartImmediately ? 'text-emerald-700' : 'text-amber-800'} mt-0.5">
+                        ${summary.canStartImmediately ? '0 mnt' : `~${summary.fastestWaitMin} mnt`}
+                      </div>
+                    </div>
+                    <div>
+                      <div class="text-[9.5px] font-semibold text-slate-500">Antrean</div>
                       <div class="text-xs font-extrabold text-slate-800 mt-0.5">
-                        ${summary.totalStationQueues > 0 ? `${summary.totalStationQueues} Mobil` : 'Tidak Ada'}
+                        ${summary.totalStationQueues > 0 ? `${summary.totalStationQueues} Mobil` : '0'}
                       </div>
                     </div>
                   </div>
-
-                  <div class="mt-2 pt-1.5 border-t ${summary.canStartImmediately ? 'border-emerald-200/70' : 'border-amber-200/70'} flex items-center justify-between text-[10.5px]">
-                    <span class="font-bold ${summary.canStartImmediately ? 'text-emerald-800' : 'text-amber-900'}">
-                      ${summary.canStartImmediately
-                        ? `✓ Pilih port "Kosong" di bawah untuk langsung mengecas tanpa antre.`
-                        : `ℹ️ Semua port ${activeVeh.connector} sedang dipakai. Pilih port untuk ambil antrean.`}
-                    </span>
-                  </div>
                 </div>
 
-                <div class="mt-3 pt-2.5 border-t border-slate-100 space-y-2">
-                  <div class="flex items-center justify-between text-[11px]">
-                    <span class="font-bold text-slate-700">Pilih Tipe Colokan &amp; Daya (${st.chargers.length} Unit)</span>
-                    <span class="text-[10px] font-semibold text-slate-500">Ketuk untuk memilih</span>
-                  </div>
+                <!-- DAFTAR PORT -->
+                <div class="mt-3 space-y-1.5">
+                  ${st.chargers.map(ch => {
+                    const isMatch = ch.connector === activeVeh.connector;
+                    const isOffline = ch.status === 'Gangguan';
+                    const portQueueCount = getChargerQueueCount(st.id, ch.id);
+                    const isPortFree = ch.status === 'Tersedia' && portQueueCount === 0;
 
-                  <div class="grid grid-cols-1 gap-1.5">
-                    ${st.chargers.map(ch => {
-                      const isMatch = ch.connector === activeVeh.connector;
-                      const isOffline = ch.status === 'Gangguan';
-                      const portQueueCount = getChargerQueueCount(st.id, ch.id);
-                      const isPortFree = ch.status === 'Tersedia' && portQueueCount === 0;
+                    const badgeText = isOffline
+                      ? 'Gangguan'
+                      : isPortFree
+                        ? 'Tersedia'
+                        : portQueueCount > 0
+                          ? `Antre ${portQueueCount + 1}`
+                          : `Antre 1 (${ch.remMin}m)`;
 
-                      const badgeText = isOffline
-                        ? 'Gangguan'
-                        : isPortFree
-                          ? 'Kosong · Langsung Isi'
-                          : portQueueCount > 0
-                            ? `Terisi · Antre Ke-${portQueueCount + 1}`
-                            : `Terisi · Antre Ke-1 (${ch.remMin}m)`;
+                    const badgeStyle = isPortFree
+                      ? 'bg-emerald-500/15 text-emerald-800 border-emerald-300/70'
+                      : isOffline
+                        ? 'bg-red-500/10 text-red-700 border-red-200/70'
+                        : 'bg-amber-500/15 text-amber-800 border-amber-300/70';
 
-                      const badgeStyle = isPortFree
-                        ? 'bg-emerald-100 text-emerald-800 border-emerald-300'
-                        : isOffline
-                          ? 'bg-red-50 text-red-700 border-red-200'
-                          : 'bg-amber-50 text-amber-800 border-amber-200';
-
-                      return `
-                        <div onclick="${isOffline ? `showToast('${ch.connector} ${ch.powerKw} kW sedang gangguan.')` : `openBookingModal('${st.id}', '${ch.id}')`}" class="flex items-center justify-between p-2.5 rounded-xl border ${isOffline ? 'border-red-100 bg-red-50/30 opacity-65 cursor-not-allowed' : isPortFree && isMatch ? 'border-emerald-300 bg-emerald-50/30 hover:border-emerald-500 cursor-pointer' : isMatch ? 'border-slate-200 bg-slate-50/70 hover:border-pln-teal cursor-pointer' : 'border-slate-100 bg-slate-50/40 opacity-75 cursor-pointer'} transition">
-                          <div class="flex items-center gap-2.5">
-                            <div class="w-9 h-8 rounded-lg ${isOffline ? 'bg-red-200 text-red-700' : isPortFree && isMatch ? 'bg-emerald-600 text-white' : isMatch ? 'bg-pln-dark text-white' : 'bg-slate-200 text-slate-600'} flex items-center justify-center font-extrabold text-[10px]">
-                              ${ch.powerKw}kW
-                            </div>
-                            <div>
-                              <div class="text-xs font-extrabold text-slate-800">${ch.connector} · ${ch.powerKw} kW</div>
-                              <div class="text-[10.5px] text-slate-500 font-medium">${isOffline ? 'Sedang gangguan' : isMatch ? 'Cocok dengan mobil Anda' : 'Tipe colokan berbeda'}</div>
-                            </div>
+                    return `
+                      <div onclick="${isOffline ? `showToast('${ch.connector} ${ch.powerKw} kW sedang gangguan.')` : `openBookingModal('${st.id}', '${ch.id}')`}" class="flex items-center justify-between px-3 py-2 rounded-2xl border backdrop-blur-xs ${isOffline ? 'border-red-100 bg-red-50/30 opacity-60 cursor-not-allowed' : isPortFree && isMatch ? 'border-emerald-300/80 bg-white/80 hover:bg-emerald-50/50 cursor-pointer' : isMatch ? 'border-white/90 bg-white/65 hover:border-pln-teal cursor-pointer' : 'border-white/60 bg-white/40 opacity-70 cursor-pointer'} transition">
+                        <div class="flex items-center gap-2.5">
+                          <div class="w-9 h-7 rounded-xl ${isOffline ? 'bg-red-100 text-red-700' : isPortFree && isMatch ? 'bg-emerald-600 text-white' : isMatch ? 'bg-pln-dark text-white' : 'bg-slate-200/80 text-slate-600'} flex items-center justify-center font-extrabold text-[10px]">
+                            ${ch.powerKw}kW
                           </div>
-
-                          <span class="text-[10px] font-extrabold px-2.5 py-1 rounded-full border ${badgeStyle}">
-                            ${badgeText}
-                          </span>
+                          <div>
+                            <div class="text-xs font-extrabold text-slate-800">${ch.connector} · ${ch.powerKw} kW</div>
+                            <div class="text-[10px] font-semibold ${isMatch ? 'text-pln-teal' : 'text-slate-400'}">${isOffline ? 'Offline' : isMatch ? 'Cocok' : 'Beda Port'}</div>
+                          </div>
                         </div>
-                      `;
-                    }).join('')}
-                  </div>
+
+                        <span class="text-[10px] font-extrabold px-2.5 py-1 rounded-full border ${badgeStyle}">
+                          ${badgeText}
+                        </span>
+                      </div>
+                    `;
+                  }).join('')}
                 </div>
 
-                <button onclick="openBookingModal('${st.id}')" class="mt-3 w-full py-2.5 rounded-xl ${summary.canStartImmediately ? 'bg-emerald-600 hover:bg-emerald-700' : 'bg-pln-dark hover:bg-pln-tealDark'} text-white font-bold text-xs shadow-xs transition">
-                  ${summary.canStartImmediately ? '⚡ Langsung Isi Daya di Port Kosong →' : '🎫 Pilih Port & Ambil Antrean →'}
+                <button onclick="openBookingModal('${st.id}')" class="mt-3 w-full py-2.5 rounded-full ${summary.canStartImmediately ? 'bg-gradient-to-r from-emerald-600 to-teal-600' : 'bg-gradient-to-r from-[#0B638E] to-[#2AA3A6]'} hover:brightness-105 text-white font-extrabold text-xs shadow-sm transition">
+                  ${summary.canStartImmediately ? '⚡ Isi Daya Sekarang' : '🎫 Ambil Antrean'}
                 </button>
               </div>
             `;
@@ -1992,42 +2018,42 @@
 
       const container = document.getElementById('booking-modal-content');
       container.innerHTML = `
-        <div class="w-10 h-1 bg-slate-300 rounded-full mx-auto mb-3"></div>
+        <div class="w-10 h-1 bg-slate-300/80 rounded-full mx-auto mb-3"></div>
         <div class="flex items-start justify-between gap-2 mb-3">
           <div>
-            <span class="text-[10px] font-extrabold uppercase tracking-wider text-pln-teal">Konfigurasi Pengisian</span>
+            <span class="text-[10px] font-extrabold uppercase tracking-wider text-pln-teal">Atur Pengisian</span>
             <h3 class="text-base font-extrabold text-slate-900 leading-tight">${station.name}</h3>
           </div>
-          <button onclick="closeBookingModal()" class="w-7 h-7 rounded-full bg-slate-100 text-slate-500 font-bold text-xs flex items-center justify-center">✕</button>
+          <button onclick="closeBookingModal()" class="w-8 h-8 rounded-full bg-slate-100/80 text-slate-500 font-bold text-xs flex items-center justify-center">✕</button>
         </div>
 
-        <div class="rounded-2xl p-3 mb-3 border ${isDirectCharge ? 'bg-emerald-50/90 border-emerald-300' : 'bg-amber-50/85 border-amber-200'}">
+        <div class="rounded-3xl p-3.5 mb-3 backdrop-blur-md border ${isDirectCharge ? 'bg-emerald-50/85 border-emerald-200' : 'bg-amber-50/85 border-amber-200'}">
           <div class="flex items-center justify-between mb-2">
-            <span class="text-[11px] font-extrabold ${isDirectCharge ? 'text-emerald-800' : 'text-amber-900'}">
-              ${isDirectCharge ? `⚡ ${charger.connector} (${charger.powerKw} kW) Kosong &amp; Siap!` : `⏳ ${charger.connector} (${charger.powerKw} kW) Sedang Dipakai`}
+            <span class="text-xs font-extrabold ${isDirectCharge ? 'text-emerald-800' : 'text-amber-900'}">
+              ${isDirectCharge ? `⚡ ${charger.connector} · ${charger.powerKw} kW` : `⏳ ${charger.connector} · ${charger.powerKw} kW`}
             </span>
-            <span class="text-[10px] font-extrabold px-2 py-0.5 rounded-full ${isDirectCharge ? 'bg-emerald-600 text-white' : 'bg-amber-200 text-amber-900'}">
-              ${isDirectCharge ? 'Tanpa Antre' : `Antrean: ${portQueueCount}`}
+            <span class="text-[10px] font-extrabold px-2.5 py-0.5 rounded-full ${isDirectCharge ? 'bg-emerald-600 text-white' : 'bg-amber-200 text-amber-900'}">
+              ${isDirectCharge ? 'Tersedia' : `Antre ${portQueueCount}`}
             </span>
           </div>
 
           <div class="grid grid-cols-3 gap-2 text-center divide-x ${isDirectCharge ? 'divide-emerald-200' : 'divide-amber-200'}">
             <div>
-              <div class="text-[9.5px] font-semibold text-slate-500">Status Port</div>
+              <div class="text-[9.5px] font-semibold text-slate-500">Status</div>
               <div class="text-xs font-extrabold ${isDirectCharge ? 'text-emerald-700' : 'text-amber-800'} mt-0.5">
-                ${isDirectCharge ? 'Menganggur' : 'Terisi'}
+                ${isDirectCharge ? 'Tersedia' : 'Terisi'}
               </div>
             </div>
             <div>
-              <div class="text-[9.5px] font-semibold text-slate-500">Giliran Anda</div>
+              <div class="text-[9.5px] font-semibold text-slate-500">Giliran</div>
               <div class="text-xs font-extrabold text-pln-dark mt-0.5">
-                ${isDirectCharge ? 'Langsung Masuk' : `Ke-${portQueueCount + 1} (${nextQueuePreview})`}
+                ${isDirectCharge ? 'Langsung' : `Ke-${portQueueCount + 1} (${nextQueuePreview})`}
               </div>
             </div>
             <div>
-              <div class="text-[9.5px] font-semibold text-slate-500">Est. Tunggu</div>
+              <div class="text-[9.5px] font-semibold text-slate-500">Tunggu</div>
               <div class="text-xs font-extrabold ${isDirectCharge ? 'text-emerald-700' : 'text-amber-700'} mt-0.5">
-                ${isDirectCharge ? '0 Menit' : `~${estWaitBeforeStart} Menit`}
+                ${isDirectCharge ? '0 mnt' : `~${estWaitBeforeStart} mnt`}
               </div>
             </div>
           </div>
@@ -2035,20 +2061,20 @@
           <div class="mt-2 pt-2 border-t ${isDirectCharge ? 'border-emerald-200/70' : 'border-amber-200/70'} flex items-center justify-between text-[10.5px]">
             <span class="text-slate-700 font-semibold">
               ${isDirectCharge
-                ? '✓ Tidak ada port menganggur — langsung mulai mengecas sekarang.'
-                : `Perkiraan giliran mulai ± ${estStartClock}`}
+                ? '✓ Unit siap — scan QR untuk mulai.'
+                : `Mulai ± ${estStartClock}`}
             </span>
             ${portQueueCount > 0 ? `
               <button onclick="document.getElementById('booking-queue-detail').classList.toggle('hidden')" class="font-extrabold text-pln-dark underline shrink-0 ml-2">
-                Lihat Detail ▾
+                Detail ▾
               </button>
             ` : ''}
           </div>
 
           ${!isDirectCharge && otherIdlePorts.length > 0 ? `
-            <div class="mt-2 p-2 rounded-xl bg-emerald-100/80 border border-emerald-300 flex items-center justify-between gap-2 text-[10.5px]">
-              <span class="font-bold text-emerald-900">💡 Tersedia colokan <b>${otherIdlePorts[0].connector} (${otherIdlePorts[0].powerKw} kW)</b> kosong tanpa antre!</span>
-              <button onclick="appState.bookingDraft.chargerId='${otherIdlePorts[0].id}'; renderBookingModalContent();" class="px-2.5 py-1 rounded-lg bg-emerald-600 text-white font-extrabold shrink-0">
+            <div class="mt-2 p-2.5 rounded-2xl bg-emerald-100/80 border border-emerald-300 flex items-center justify-between gap-2 text-[10.5px]">
+              <span class="font-bold text-emerald-900">💡 <b>${otherIdlePorts[0].connector} (${otherIdlePorts[0].powerKw} kW)</b> tersedia!</span>
+              <button onclick="appState.bookingDraft.chargerId='${otherIdlePorts[0].id}'; renderBookingModalContent();" class="px-3 py-1 rounded-full bg-emerald-600 text-white font-extrabold shrink-0">
                 Pindah
               </button>
             </div>
@@ -2059,26 +2085,26 @@
               ${portQueues.map((q, i) => `
                 <div class="flex justify-between">
                   <span>${i + 1}. <b>${q.queueNumber}</b> · ${q.vehicleName}</span>
-                  <span class="text-slate-500">~${q.waitMinutesLeft} mnt</span>
+                  <span class="text-slate-500">~${q.waitMinutesLeft}m</span>
                 </div>
               `).join('')}
             </div>
           ` : ''}
         </div>
 
-        <div class="bg-slate-50 border border-slate-200 rounded-xl px-3 py-2 flex items-center justify-between mb-3 text-xs">
-          <div>
+        <div class="bg-slate-100/80 rounded-full px-3.5 py-2 flex items-center justify-between mb-3 text-xs">
+          <div class="truncate">
             <b class="text-slate-900">${activeVeh.name}</b>
             <span class="text-slate-400 mx-1">·</span>
             <span class="text-pln-dark font-bold">${activeVeh.connector}</span>
             <span class="text-slate-400 mx-1">·</span>
             <span class="text-slate-600">${activeVeh.soc}%</span>
           </div>
-          <button onclick="closeBookingModal(); openVehicleSwitchModal();" class="text-[11px] font-extrabold text-pln-dark underline shrink-0">Ganti</button>
+          <button onclick="closeBookingModal(); openVehicleSwitchModal();" class="text-[11px] font-extrabold text-pln-dark underline shrink-0 ml-2">Ganti</button>
         </div>
 
         <div class="mb-3">
-          <label class="block text-[11px] font-extrabold text-slate-700 mb-1.5">1. Pilih Tipe Colokan &amp; Daya</label>
+          <label class="block text-[11px] font-extrabold text-slate-700 mb-1.5">1. Pilih Port</label>
           <div class="grid grid-cols-2 gap-2">
             ${station.chargers.map(ch => {
               const selected = ch.id === charger.id;
@@ -2087,11 +2113,11 @@
               const qPort = getChargerQueueCount(station.id, ch.id);
               const isIdle = ch.status === 'Tersedia' && qPort === 0;
               return `
-                <button ${isOff ? 'disabled' : ''} onclick="appState.bookingDraft.chargerId='${ch.id}'; renderBookingModalContent();" class="p-2.5 rounded-xl border text-left transition ${isOff ? 'opacity-50 bg-red-50/40 border-red-200 cursor-not-allowed' : selected ? 'border-pln-dark bg-cyan-50/70 ring-1 ring-pln-dark' : isIdle && match ? 'border-emerald-300 bg-emerald-50/30 hover:border-emerald-500' : 'border-slate-200 bg-white hover:border-slate-300'}">
+                <button ${isOff ? 'disabled' : ''} onclick="appState.bookingDraft.chargerId='${ch.id}'; renderBookingModalContent();" class="p-2.5 rounded-2xl border text-left transition ${isOff ? 'opacity-50 bg-red-50/40 border-red-200 cursor-not-allowed' : selected ? 'border-pln-dark bg-cyan-50/75 ring-1 ring-pln-dark' : isIdle && match ? 'border-emerald-300 bg-emerald-50/35 hover:border-emerald-500' : 'border-slate-200/80 bg-white hover:border-slate-300'}">
                   <div class="flex items-center justify-between gap-1">
                     <span class="text-xs font-extrabold ${match ? 'text-slate-900' : 'text-red-500'} truncate">${ch.connector}</span>
-                    <span class="text-[9px] font-extrabold px-1.5 py-0.5 rounded shrink-0 ${isIdle ? 'bg-emerald-100 text-emerald-800' : isOff ? 'bg-red-100 text-red-700' : 'bg-amber-100 text-amber-800'}">
-                      ${isIdle ? 'Kosong' : isOff ? 'Off' : `Antre ${qPort + 1}`}
+                    <span class="text-[9px] font-extrabold px-2 py-0.5 rounded-full shrink-0 ${isIdle ? 'bg-emerald-100 text-emerald-800' : isOff ? 'bg-red-100 text-red-700' : 'bg-amber-100 text-amber-800'}">
+                      ${isIdle ? 'Tersedia' : isOff ? 'Off' : `Antre ${qPort + 1}`}
                     </span>
                   </div>
                   <div class="text-[11px] font-extrabold mt-1 ${match ? 'text-pln-dark' : 'text-slate-400'}">
@@ -2103,7 +2129,7 @@
           </div>
 
           ${!isCompatible ? `
-            <div class="mt-2 bg-red-50 border border-red-200 text-red-700 rounded-xl p-2 text-[11px] font-bold">
+            <div class="mt-2 bg-red-50 border border-red-200 text-red-700 rounded-2xl p-2 text-[11px] font-bold">
               ⚠️ Port tidak cocok (${charger.connector} ≠ ${activeVeh.connector})
             </div>
           ` : ''}
@@ -2111,15 +2137,15 @@
 
         <div class="mb-3">
           <label class="block text-[11px] font-extrabold text-slate-700 mb-1.5">2. Target Pengisian</label>
-          <div class="grid grid-cols-3 gap-1.5 bg-slate-100 p-1 rounded-xl mb-2.5">
-            <button onclick="appState.bookingDraft.mode='soc'; renderBookingModalContent();" class="py-1.5 rounded-lg text-[11px] font-extrabold transition ${draft.mode === 'soc' ? 'bg-white text-pln-dark shadow-xs' : 'text-slate-500'}">
+          <div class="grid grid-cols-3 gap-1.5 bg-slate-100/90 p-1 rounded-full mb-2.5">
+            <button onclick="appState.bookingDraft.mode='soc'; renderBookingModalContent();" class="py-1.5 rounded-full text-[11px] font-extrabold transition ${draft.mode === 'soc' ? 'bg-white text-pln-dark shadow-xs' : 'text-slate-500'}">
               Target %
             </button>
-            <button onclick="appState.bookingDraft.mode='kwh'; renderBookingModalContent();" class="py-1.5 rounded-lg text-[11px] font-extrabold transition ${draft.mode === 'kwh' ? 'bg-white text-pln-dark shadow-xs' : 'text-slate-500'}">
+            <button onclick="appState.bookingDraft.mode='kwh'; renderBookingModalContent();" class="py-1.5 rounded-full text-[11px] font-extrabold transition ${draft.mode === 'kwh' ? 'bg-white text-pln-dark shadow-xs' : 'text-slate-500'}">
               Paket kWh
             </button>
-            <button onclick="appState.bookingDraft.mode='idr'; renderBookingModalContent();" class="py-1.5 rounded-lg text-[11px] font-extrabold transition ${draft.mode === 'idr' ? 'bg-white text-pln-dark shadow-xs' : 'text-slate-500'}">
-              Nominal (Rp)
+            <button onclick="appState.bookingDraft.mode='idr'; renderBookingModalContent();" class="py-1.5 rounded-full text-[11px] font-extrabold transition ${draft.mode === 'idr' ? 'bg-white text-pln-dark shadow-xs' : 'text-slate-500'}">
+              Nominal
             </button>
           </div>
 
@@ -2168,34 +2194,34 @@
         </div>
 
         <div class="mb-3.5">
-          <label class="block text-[11px] font-extrabold text-slate-700 mb-1.5">3. Metode Pembayaran Simulasi</label>
+          <label class="block text-[11px] font-extrabold text-slate-700 mb-1.5">3. Pembayaran</label>
           <div class="grid grid-cols-3 gap-1.5">
             ${['Saldo PLN Wallet', 'QRIS Instan', 'Virtual Account'].map(pm => `
-              <button onclick="appState.bookingDraft.paymentMethod='${pm}'; renderBookingModalContent();" class="p-2 rounded-xl border text-[10.5px] font-extrabold text-center transition ${draft.paymentMethod === pm ? 'border-pln-teal bg-teal-50 text-pln-dark' : 'border-slate-200 text-slate-600'}">
-                ${pm}
+              <button onclick="appState.bookingDraft.paymentMethod='${pm}'; renderBookingModalContent();" class="py-2 px-2 rounded-full border text-[10.5px] font-extrabold text-center transition ${draft.paymentMethod === pm ? 'border-pln-teal bg-teal-50 text-pln-dark' : 'border-slate-200 text-slate-600'}">
+                ${pm.replace('Saldo ', '')}
               </button>
             `).join('')}
           </div>
         </div>
 
-        <div class="bg-gradient-to-br from-slate-900 to-pln-dark text-white rounded-2xl p-3.5 mb-4">
+        <div class="bg-gradient-to-br from-slate-900 via-[#083B54] to-pln-dark text-white rounded-3xl p-4 mb-4 shadow-md">
           <div class="flex items-center justify-between mb-1.5">
-            <span class="text-[10px] font-extrabold uppercase tracking-wider text-pln-gold">Estimasi Pengisian Daya</span>
+            <span class="text-[10px] font-extrabold uppercase tracking-wider text-pln-gold">Ringkasan</span>
             <span class="text-[10px] text-cyan-200 font-semibold">Selesai ± ${est.finishTimeStr}</span>
           </div>
           <div class="flex items-center justify-between">
             <div>
               <div class="text-[10px] text-slate-300 font-semibold">Energi &amp; Durasi</div>
-              <div class="text-xs font-extrabold mt-0.5">${est.kwhNeeded} kWh (→ ${est.targetSoc}%) · ~${est.durationMin} mnt</div>
+              <div class="text-xs font-extrabold mt-0.5">${est.kwhNeeded} kWh (→ ${est.targetSoc}%) · ~${est.durationMin}m</div>
             </div>
             <div class="text-right">
-              <div class="text-[10px] text-slate-300 font-semibold">Total Biaya</div>
+              <div class="text-[10px] text-slate-300 font-semibold">Estimasi Biaya</div>
               <div class="text-base font-extrabold text-pln-gold">${formatRp(est.totalCost)}</div>
             </div>
           </div>
         </div>
-        <button ${!isCompatible ? 'disabled' : ''} onclick="confirmBookingOrQueue()" class="w-full py-3.5 rounded-full font-extrabold text-sm shadow-lg transition ${!isCompatible ? 'bg-slate-300 text-slate-500 cursor-not-allowed' : isDirectCharge ? 'bg-emerald-600 hover:bg-emerald-700 text-white' : 'bg-pln-teal hover:bg-pln-tealDark text-white'}">
-          ${isDirectCharge ? `⚡ Langsung Isi Daya (${charger.connector} · ${charger.powerKw} kW)` : `🎫 Ambil Antrean Ke-${portQueueCount + 1} (${charger.connector} · ${charger.powerKw} kW)`}
+        <button ${!isCompatible ? 'disabled' : ''} onclick="confirmBookingOrQueue()" class="w-full py-3.5 rounded-full font-extrabold text-sm shadow-lg transition ${!isCompatible ? 'bg-slate-300 text-slate-500 cursor-not-allowed' : isDirectCharge ? 'bg-gradient-to-r from-emerald-600 to-teal-600 text-white' : 'bg-gradient-to-r from-[#0B638E] to-[#2AA3A6] text-white'}">
+          ${isDirectCharge ? `⚡ Mulai Isi Daya` : `🎫 Ambil Antrean Ke-${portQueueCount + 1}`}
         </button>
       `;
     }
