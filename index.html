@@ -1263,21 +1263,34 @@
       if (!stateObj || !Array.isArray(stateObj.stations) || !Array.isArray(stateObj.queues)) return;
       stateObj.stations.forEach(st => {
         st.chargers.forEach(ch => {
-          const qOnIdle = stateObj.queues.filter(q => q.stationId === st.id && q.chargerId === ch.id);
-          if (ch.status === 'Tersedia' && qOnIdle.length > 0) {
-            const busyAlt = st.chargers.find(c => c.status === 'Sedang Mengisi' && c.connector === ch.connector)
-              || st.chargers.find(c => c.status === 'Sedang Mengisi');
-            if (busyAlt) {
-              qOnIdle.forEach(q => {
-                q.chargerId = busyAlt.id;
-                q.chargerLabel = busyAlt.label;
-                q.connector = busyAlt.connector;
-                q.powerKw = busyAlt.powerKw;
-              });
-            }
-          }
+          if (ch.status === 'Tersedia') assignNextQueueToCharger(stateObj, st, ch);
         });
       });
+    }
+
+    function assignNextQueueToCharger(stateObj, station, charger) {
+      if (charger.status !== 'Tersedia') return false;
+      const queueIndex = stateObj.queues.findIndex(q =>
+        q.stationId === station.id && q.chargerId === charger.id
+      );
+      if (queueIndex < 0) return false;
+
+      const nextQueue = stateObj.queues.splice(queueIndex, 1)[0];
+      if (nextQueue.isAppUser && stateObj.activeSession && stateObj.activeSession.id === nextQueue.id) {
+        stateObj.activeSession.stage = 'CALLED';
+        stateObj.activeSession.waitMinutesLeft = 0;
+        stateObj.activeSession.callCountdownSec = stateObj.activeSession.callCountdownSec || 300;
+      }
+      charger.status = 'Sedang Mengisi';
+      charger.remMin = 15;
+      charger.occupant = {
+        user: nextQueue.userName,
+        car: nextQueue.vehicleName,
+        plate: nextQueue.plate,
+        soc: nextQueue.currentSoc || nextQueue.startSoc || 25,
+        kwh: nextQueue.deliveredKwh || 0
+      };
+      return true;
     }
 
     function onHistoryCarouselScroll(el) {
@@ -2935,23 +2948,10 @@
       const ch = st ? st.chargers.find(c => c.id === chargerId) : null;
       if (!ch) return;
 
-      const nextQIdx = appState.queues.findIndex(q => q.stationId === stationId && q.chargerId === chargerId);
-      if (nextQIdx >= 0) {
-        const nextQ = appState.queues.splice(nextQIdx, 1)[0];
-        if (nextQ.isAppUser && appState.activeSession && appState.activeSession.id === nextQ.id) {
-          appState.activeSession.stage = 'CALLED';
-          appState.activeSession.waitMinutesLeft = 0;
-        }
-        ch.status = 'Sedang Mengisi';
-        ch.remMin = 15;
-        ch.occupant = {
-          user: nextQ.userName,
-          car: nextQ.vehicleName,
-          plate: nextQ.plate,
-          soc: 25,
-          kwh: 0
-        };
-      } else {
+      ch.status = 'Tersedia';
+      ch.remMin = 0;
+      ch.occupant = null;
+      if (!assignNextQueueToCharger(appState, st, ch)) {
         ch.status = 'Tersedia';
         ch.remMin = 0;
         ch.occupant = null;
@@ -2966,22 +2966,31 @@
       const ch = st ? st.chargers.find(c => c.id === chargerId) : null;
       if (!ch) return;
       ch.status = ch.status === 'Gangguan' ? 'Tersedia' : 'Gangguan';
+      if (ch.status === 'Tersedia') assignNextQueueToCharger(appState, st, ch);
       saveState();
       renderAdminDashboard();
     }
 
     function spawnSimulatedQueueDriver(notify = false) {
+      sanitizeStationQueues(appState);
+      const stationScope = appState.appMode === 'admin'
+        ? appState.stations.filter(st => st.id === appState.adminStationFilter)
+        : appState.stations;
+      const idleTargets = [];
       const busyTargets = [];
-      appState.stations.forEach(st => {
+      stationScope.forEach(st => {
         st.chargers.forEach(ch => {
-          if (ch.status === 'Sedang Mengisi') {
-            busyTargets.push({ st, ch });
-          }
+          if (ch.status === 'Tersedia' && getChargerQueueCount(st.id, ch.id) === 0) idleTargets.push({ st, ch });
+          else if (ch.status === 'Sedang Mengisi') busyTargets.push({ st, ch });
         });
       });
-      if (busyTargets.length === 0) return;
+      const targets = idleTargets.length > 0 ? idleTargets : busyTargets;
+      if (targets.length === 0) {
+        if (notify) showToast('Tidak ada charger yang tersedia untuk simulasi di hub ini.');
+        return;
+      }
 
-      const pick = busyTargets[Math.floor(Math.random() * busyTargets.length)];
+      const pick = targets[Math.floor(Math.random() * targets.length)];
       const matchingDrivers = SIMULATED_DRIVERS_POOL.filter(d => d.connector === pick.ch.connector);
       const driverPool = matchingDrivers.length > 0 ? matchingDrivers : SIMULATED_DRIVERS_POOL;
       const drv = driverPool[Math.floor(Math.random() * driverPool.length)];
@@ -2990,7 +2999,7 @@
       appState.queueSeqCounter = (appState.queueSeqCounter || appState.queues.length + 1) + 1;
       const existingOnPort = getChargerQueueCount(pick.st.id, pick.ch.id);
 
-      appState.queues.push({
+      const newDriver = {
         id: 'Q-SIM-' + Date.now() + '-' + Math.floor(Math.random() * 99),
         queueNumber: qNum,
         isAppUser: false,
@@ -3007,12 +3016,24 @@
         estCost: Math.round(ADMIN_FEE + drv.kwh * appState.tariffPerKwh),
         stage: 'QUEUING',
         waitMinutesLeft: (pick.ch.remMin || 10) + existingOnPort * 10
-      });
+      };
+
+      if (pick.ch.status === 'Tersedia') {
+        pick.ch.status = 'Sedang Mengisi';
+        pick.ch.remMin = 18;
+        pick.ch.occupant = { user: drv.user, car: drv.car, plate: drv.plate, soc: 30, kwh: 0 };
+      } else {
+        appState.queues.push(newDriver);
+      }
 
       saveState();
       if (appState.appMode === 'admin') renderAdminDashboard();
       else if (appState.activeTab === 'spklu') renderViewport();
-      if (notify) showToast(`Antrean baru ${qNum} (${drv.car}) masuk ke ${pick.st.name}`);
+      if (notify) {
+        showToast(pick.ch.status === 'Sedang Mengisi' && idleTargets.length > 0
+          ? `${drv.car} langsung menggunakan charger kosong di ${pick.st.name}`
+          : `Antrean baru ${qNum} (${drv.car}) masuk ke ${pick.st.name}`);
+      }
     }
 
     function openAdminWalkInModal() {
@@ -3045,6 +3066,7 @@
       const ch = st ? st.chargers.find(c => c.id === chId) : null;
       if (!st || !ch) return;
 
+      sanitizeStationQueues(appState);
       if (ch.status === 'Tersedia' && getChargerQueueCount(st.id, ch.id) === 0) {
         ch.status = 'Sedang Mengisi';
         ch.remMin = 18;
