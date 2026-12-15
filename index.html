@@ -1666,7 +1666,10 @@
     function onHistoryCarouselScroll(el) {
       const dots = document.querySelectorAll('.hist-dot');
       if (!dots.length) return;
-      const cardWidth = el.offsetWidth * 0.88;
+      const firstCard = el.firstElementChild;
+      const cardWidth = firstCard
+        ? firstCard.getBoundingClientRect().width + (parseFloat(getComputedStyle(el).columnGap) || 0)
+        : el.offsetWidth * 0.88;
       const idx = Math.min(dots.length - 1, Math.max(0, Math.round(el.scrollLeft / cardWidth)));
       dots.forEach((dot, i) => {
         if (i === idx) {
@@ -1680,7 +1683,10 @@
     function scrollHistoryCarouselTo(index) {
       const el = document.getElementById('history-carousel-track');
       if (!el) return;
-      const cardWidth = el.offsetWidth * 0.88;
+      const firstCard = el.firstElementChild;
+      const cardWidth = firstCard
+        ? firstCard.getBoundingClientRect().width + (parseFloat(getComputedStyle(el).columnGap) || 0)
+        : el.offsetWidth * 0.88;
       el.scrollTo({ left: index * cardWidth, behavior: 'smooth' });
     }
 
@@ -1729,9 +1735,9 @@
 
         <!-- SWIPEABLE HISTORY PENGECASAN CAROUSEL -->
         <div class="-mt-24 relative z-20">
-          <div id="history-carousel-track" onscroll="onHistoryCarouselScroll(this)" class="flex gap-3 overflow-x-auto no-scrollbar px-4 pb-1.5 snap-x snap-mandatory scroll-smooth">
+          <div id="history-carousel-track" onscroll="onHistoryCarouselScroll(this)" class="flex gap-4 sm:gap-3 overflow-x-auto no-scrollbar px-5 sm:px-4 pb-1.5 snap-x snap-mandatory scroll-smooth scroll-px-5 sm:scroll-px-4">
             ${historyList.map((trx, idx) => `
-              <div class="snap-center min-w-[88%] glass-surface glossy-card rounded-2xl p-4 border border-white/90 shrink-0 flex flex-col justify-between">
+              <div class="snap-center min-w-[88%] glass-surface glossy-card rounded-3xl sm:rounded-2xl p-4 border border-white/90 shrink-0 flex flex-col justify-between shadow-md">
                 <div>
                   <div class="flex items-center justify-between gap-2">
                     <div class="flex items-center gap-2">
@@ -1786,7 +1792,7 @@
               </div>
             `).join('')}
 
-            <div class="snap-center min-w-[88%] glass-surface glossy-card rounded-2xl p-4 border border-amber-200/80 shrink-0 flex flex-col justify-between">
+            <div class="snap-center min-w-[88%] glass-surface glossy-card rounded-3xl sm:rounded-2xl p-4 border border-amber-200/80 shrink-0 flex flex-col justify-between shadow-md">
               <div>
                 <div class="flex items-center justify-between">
                   <div class="flex items-center gap-2">
