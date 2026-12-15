@@ -650,6 +650,21 @@
     // =========================================================================
     const STORAGE_KEY = 'antreev_unified_state_v5';
     const ADMIN_FEE = 2500;
+    const SERVICE_FEE_LIMITS = { fast: 25000, ultraFast: 57000 };
+    const CHARGER_VENDOR_BY_ID = {
+      'GMB-01': 'pln', 'GMB-02': 'voltron', 'GMB-03': 'terra', 'GMB-04': 'pln',
+      'SNC-01': 'evcity', 'SNC-02': 'terra', 'SNC-03': 'evcity',
+      'SCP-01': 'hvt', 'SCP-02': 'voltron', 'SCP-03': 'hvt',
+      'TRN-01': 'pln', 'TRN-02': 'voltron', 'TRN-03': 'pln',
+      'CBB-01': 'evcity', 'CBB-02': 'terra', 'CBB-03': 'hvt'
+    };
+    const SPKLU_VENDORS = {
+      pln: { name: 'PLN / Charge.IN', fastFee: 20000, ultraFastFee: 45000 },
+      evcity: { name: 'EVCity', fastFee: 18000, ultraFastFee: 42000 },
+      voltron: { name: 'Voltron', fastFee: 22000, ultraFastFee: 50000 },
+      terra: { name: 'Terra Charge', fastFee: 15000, ultraFastFee: 35000 },
+      hvt: { name: 'HVT', fastFee: 25000, ultraFastFee: 57000 }
+    };
 
     const SIMULATED_DRIVERS_POOL = [
       { user: 'Fajar Nugroho', car: 'Hyundai Ioniq 5', plate: 'B 2184 FJR', connector: 'CCS2', kwh: 38 },
@@ -692,6 +707,7 @@
         tariffPerKwh: 2466,
         spkluSearch: '',
         spkluFilter: 'all',
+        spkluPriority: 'economy',
         editingVehicleId: null,
         activeVehicleId: 'veh-1',
         vehicles: [
@@ -938,6 +954,7 @@
           targetSoc: 80,
           targetKwh: 25,
           targetIdr: 100000,
+          idleFeeAccepted: false,
           paymentMethod: 'Saldo PLN Wallet'
         },
         activeSession: null,
@@ -1040,7 +1057,7 @@
       if (userQueueBadge) {
         if (appState.activeSession) {
           userQueueBadge.classList.remove('hidden');
-          userQueueBadge.textContent = appState.activeSession.stage === 'CHARGING' ? '⚡' : '1';
+          userQueueBadge.textContent = appState.activeSession.stage === 'CHARGING' ? '⚡' : appState.activeSession.stage === 'UNPLUG_GRACE' || appState.activeSession.stage === 'IDLE_FEE' ? '🔌' : '1';
         } else {
           userQueueBadge.classList.add('hidden');
         }
@@ -1057,6 +1074,31 @@
 
     function getChargerQueueCount(stationId, chargerId) {
       return appState.queues.filter(q => q.stationId === stationId && q.chargerId === chargerId).length;
+    }
+
+    function getChargerPowerClass(powerKw) {
+      if (powerKw <= 7) return { key: 'slow', label: 'AC Slow', feeCap: 0 };
+      if (powerKw <= 22) return { key: 'medium', label: 'AC Medium', feeCap: 0 };
+      if (powerKw <= 50) return { key: 'fast', label: 'DC Fast', feeCap: SERVICE_FEE_LIMITS.fast };
+      return { key: 'ultraFast', label: 'DC Ultra-Fast', feeCap: SERVICE_FEE_LIMITS.ultraFast };
+    }
+
+    function getChargerVendor(charger) {
+      return SPKLU_VENDORS[CHARGER_VENDOR_BY_ID[charger.id]] || SPKLU_VENDORS.pln;
+    }
+
+    function getChargerServiceFee(charger) {
+      const powerClass = getChargerPowerClass(charger.powerKw);
+      const vendor = getChargerVendor(charger);
+      if (powerClass.key === 'fast') return Math.min(vendor.fastFee, SERVICE_FEE_LIMITS.fast);
+      if (powerClass.key === 'ultraFast') return Math.min(vendor.ultraFastFee, SERVICE_FEE_LIMITS.ultraFast);
+      return 0;
+    }
+
+    function getChargerWaitMinutes(stationId, charger) {
+      const queues = appState.queues.filter(q => q.stationId === stationId && q.chargerId === charger.id);
+      if (charger.status === 'Tersedia' && queues.length === 0) return 0;
+      return (charger.remMin || 10) + queues.reduce((sum, item) => sum + (item.waitMinutesLeft || 10), 0);
     }
 
     function getStationQueueCount(stationId) {
@@ -1092,15 +1134,16 @@
     function calculateEstimate(vehicle, charger, draft) {
       let targetSoc = draft.targetSoc;
       let kwhNeeded = 0;
+      const serviceFee = getChargerServiceFee(charger);
 
       if (draft.mode === 'soc') {
-        targetSoc = Math.max(vehicle.soc + 5, draft.targetSoc);
+        targetSoc = Math.min(100, Math.max(vehicle.soc + 5, draft.targetSoc));
         kwhNeeded = ((targetSoc - vehicle.soc) / 100) * vehicle.capacity;
       } else if (draft.mode === 'kwh') {
         kwhNeeded = Math.max(2, draft.targetKwh);
         targetSoc = Math.min(100, Math.round(vehicle.soc + (kwhNeeded / vehicle.capacity) * 100));
       } else {
-        const usableIdr = Math.max(5000, (draft.targetIdr || 50000) - ADMIN_FEE);
+        const usableIdr = Math.max(5000, (draft.targetIdr || 50000) - serviceFee);
         kwhNeeded = usableIdr / appState.tariffPerKwh;
         targetSoc = Math.min(100, Math.round(vehicle.soc + (kwhNeeded / vehicle.capacity) * 100));
       }
@@ -1108,10 +1151,158 @@
       kwhNeeded = +Math.max(1, kwhNeeded).toFixed(1);
       const effectivePower = Math.max(7, charger.powerKw * 0.85);
       const durationMin = Math.max(4, Math.round((kwhNeeded / effectivePower) * 60));
-      const totalCost = Math.round(ADMIN_FEE + kwhNeeded * appState.tariffPerKwh);
+      const totalCost = Math.round(serviceFee + kwhNeeded * appState.tariffPerKwh);
       const finishTimeStr = new Date(Date.now() + durationMin * 60000).toTimeString().slice(0, 5) + ' WIB';
 
-      return { targetSoc, kwhNeeded, durationMin, totalCost, finishTimeStr };
+      return { targetSoc, kwhNeeded, durationMin, serviceFee, totalCost, finishTimeStr };
+    }
+
+    function getChargerQuote(vehicle, charger, stationId) {
+      const targetSoc = Math.min(100, Math.max(vehicle.soc + 5, 80));
+      const estimate = calculateEstimate(vehicle, charger, {
+        mode: 'soc',
+        targetSoc,
+        targetKwh: 25,
+        targetIdr: 100000
+      });
+      return {
+        ...estimate,
+        waitMinutes: getChargerWaitMinutes(stationId, charger),
+        vendor: getChargerVendor(charger),
+        powerClass: getChargerPowerClass(charger.powerKw)
+      };
+    }
+
+    function getStationRecommendation(station, vehicle, priority = appState.spkluPriority || 'economy') {
+      const options = station.chargers
+        .filter(charger => charger.connector === vehicle.connector && charger.status !== 'Gangguan')
+        .map(charger => ({ charger, quote: getChargerQuote(vehicle, charger, station.id) }));
+      if (options.length === 0) return null;
+
+      options.sort((a, b) => {
+        const aWaitAndCharge = a.quote.waitMinutes + a.quote.durationMin;
+        const bWaitAndCharge = b.quote.waitMinutes + b.quote.durationMin;
+        if (priority === 'fastest') {
+          return aWaitAndCharge - bWaitAndCharge || a.quote.totalCost - b.quote.totalCost;
+        }
+        return a.quote.totalCost - b.quote.totalCost || aWaitAndCharge - bWaitAndCharge;
+      });
+      return options[0];
+    }
+
+    function getNearestNoQueueCharger(vehicle) {
+      const options = appState.stations
+        .filter(station => getStationQueueCount(station.id) === 0)
+        .flatMap(station => station.chargers
+          .filter(charger => charger.connector === vehicle.connector
+            && charger.status === 'Tersedia'
+            && getChargerQueueCount(station.id, charger.id) === 0)
+          .map(charger => ({ station, charger })));
+      options.sort((a, b) => a.station.distance - b.station.distance);
+      return options[0] || null;
+    }
+
+    function redirectToNearestNoQueueCharger() {
+      const option = getNearestNoQueueCharger(getActiveVehicle());
+      if (!option) {
+        showToast('Belum ada SPKLU tanpa antrean dengan konektor yang cocok.');
+        return false;
+      }
+
+      appState.bookingDraft.stationId = option.station.id;
+      appState.bookingDraft.chargerId = option.charger.id;
+      renderBookingModalContent();
+      showToast(`Dialihkan ke ${option.station.name} — tanpa antrean.`);
+      return true;
+    }
+
+    function getIdleFeeEligibility(session) {
+      const station = appState.stations.find(item => item.id === session.stationId);
+      const charger = station ? station.chargers.find(item => item.id === session.chargerId) : null;
+      const queuePresent = station ? getStationQueueCount(station.id) > 0 : false;
+      const equipmentIssue = session.equipmentIssue === true || (charger && charger.status === 'Gangguan');
+      return {
+        isEligible: session.currentSoc >= 80 && queuePresent && !equipmentIssue,
+        queuePresent,
+        equipmentIssue
+      };
+    }
+
+    function calculateIdleFee(session, delayMinutes = 0, isEligible = getIdleFeeEligibility(session).isEligible) {
+      const minutes = Math.min(30, Math.max(0, Number(delayMinutes) || 0));
+      const eligibility = getIdleFeeEligibility(session);
+      const canCharge = session.currentSoc >= 80 && !eligibility.equipmentIssue && (isEligible || eligibility.queuePresent);
+      const fee = canCharge ? Math.min(minutes * 1250, 25000) : 0;
+      return { fee, delayMinutes: minutes, isEligible: canCharge };
+    }
+
+    function formatTimer(seconds) {
+      const safeSeconds = Math.max(0, Math.floor(seconds || 0));
+      const mins = String(Math.floor(safeSeconds / 60)).padStart(2, '0');
+      const secs = String(safeSeconds % 60).padStart(2, '0');
+      return `${mins}:${secs}`;
+    }
+
+    function updateChargingSessionDisplay(session) {
+      const pct = Math.min(100, Math.max(0, Math.round(session.currentSoc)));
+      const socEl = document.getElementById('charging-soc-percent');
+      const barEl = document.getElementById('charging-soc-bar');
+      const energyEl = document.getElementById('charging-kwh');
+      const costEl = document.getElementById('charging-running-cost');
+      if (socEl) socEl.textContent = `${pct}%`;
+      if (barEl) barEl.style.width = `${pct}%`;
+      if (energyEl) energyEl.textContent = `${session.deliveredKwh.toFixed(1)} kWh`;
+      if (costEl) costEl.textContent = formatRp(session.runningCost);
+    }
+
+    function updatePostChargeDisplay(session) {
+      if (!session) return;
+      const idleMinutes = Math.floor((session.idleElapsedSec || 0) / 60);
+      const eligibleMinutes = Math.floor((session.idleFeeEligibleSec || 0) / 60);
+      const eligibility = getIdleFeeEligibility(session);
+      const actual = calculateIdleFee(session, eligibleMinutes, session.idleFeeEligibleSec > 0);
+      const baseCost = session.energyCost + session.serviceFee;
+      const timerEl = document.getElementById('post-charge-timer');
+      const timerLabelEl = document.getElementById('post-charge-timer-label');
+      const elapsedEl = document.getElementById('idle-fee-elapsed');
+      const feeEl = document.getElementById('idle-fee-actual');
+      const totalEl = document.getElementById('post-charge-total');
+      const eligibilityEl = document.getElementById('idle-fee-eligibility');
+      const impactEl = document.getElementById('idle-fee-impact');
+
+      if (timerEl) {
+        timerEl.textContent = session.stage === 'UNPLUG_GRACE'
+          ? formatTimer(session.unplugGraceRemainingSec)
+          : formatTimer(session.idleElapsedSec);
+      }
+      if (timerLabelEl) {
+        timerLabelEl.textContent = session.stage === 'UNPLUG_GRACE'
+          ? 'Waktu tersisa untuk mencabut charger'
+          : 'Waktu lewat tenggang';
+      }
+      if (elapsedEl) elapsedEl.textContent = `${idleMinutes} menit`;
+      if (feeEl) feeEl.textContent = formatRp(actual.fee);
+      if (totalEl) totalEl.textContent = formatRp(baseCost + actual.fee);
+      if (impactEl) {
+        impactEl.textContent = eligibility.queuePresent
+          ? 'Antrean berikutnya menunggu hingga konektor dicabut.'
+          : 'Tidak ada antrean berikutnya yang terdampak.';
+      }
+      if (eligibilityEl) {
+        if (session.equipmentIssue) {
+          eligibilityEl.textContent = 'Idle Fee dibebaskan karena alat atau notifikasi mengalami gangguan.';
+        } else if (session.idleFeeEligibleSec > 0) {
+          eligibilityEl.textContent = 'Idle Fee terakumulasi dan berhenti bertambah saat charger dicabut.';
+        } else if (eligibility.isEligible) {
+          eligibilityEl.textContent = 'Idle Fee mulai setelah tenggang habis dan berhenti saat charger dicabut.';
+        } else if (session.currentSoc < 80) {
+          eligibilityEl.textContent = 'Tidak ada biaya karena SOC di bawah 80%.';
+        } else if (eligibility.equipmentIssue) {
+          eligibilityEl.textContent = 'Tidak ada biaya karena alat atau notifikasi mengalami gangguan.';
+        } else {
+          eligibilityEl.textContent = 'Tidak ada biaya karena saat ini tidak ada antrean menunggu.';
+        }
+      }
     }
 
     let toastTimer = null;
@@ -1572,7 +1763,7 @@
                 </div>
                 <div>
                   <div class="text-[10px] font-extrabold uppercase tracking-wider text-pln-gold">
-                    ${appState.activeSession.stage === 'CHARGING' ? '⚡ Sedang Mengisi Daya' : appState.activeSession.stage === 'CALLED' ? '🔔 Giliran Tiba · Scan QR' : '🚗 Menuju / Antre SPKLU'}
+                    ${appState.activeSession.stage === 'CHARGING' ? '⚡ Sedang Mengisi Daya' : appState.activeSession.stage === 'UNPLUG_GRACE' || appState.activeSession.stage === 'IDLE_FEE' ? '🔌 Pengisian Selesai · Cabut Charger' : appState.activeSession.stage === 'CALLED' ? '🔔 Giliran Tiba · Scan QR' : '🚗 Menuju / Antre SPKLU'}
                   </div>
                   <div class="text-xs font-bold truncate max-w-[190px]">${appState.activeSession.stationName}</div>
                 </div>
@@ -1883,6 +2074,23 @@
       else if (appState.spkluFilter === 'type2') list = list.filter(s => s.chargers.some(c => c.connector === 'Type 2'));
       else if (appState.spkluFilter === 'ultrafast') list = list.filter(s => s.chargers.some(c => c.powerKw >= 100));
 
+      if (appState.spkluFilter !== 'nearest') {
+        const priority = appState.spkluPriority || 'economy';
+        list.sort((a, b) => {
+          const optionA = getStationRecommendation(a, activeVeh, priority);
+          const optionB = getStationRecommendation(b, activeVeh, priority);
+          if (!optionA) return optionB ? 1 : a.distance - b.distance;
+          if (!optionB) return -1;
+          const aMetric = priority === 'fastest'
+            ? optionA.quote.waitMinutes + optionA.quote.durationMin
+            : optionA.quote.totalCost;
+          const bMetric = priority === 'fastest'
+            ? optionB.quote.waitMinutes + optionB.quote.durationMin
+            : optionB.quote.totalCost;
+          return aMetric - bMetric || a.distance - b.distance;
+        });
+      }
+
       const filters = [
         { id: 'all', label: 'Semua' },
         { id: 'nearest', label: 'Terdekat' },
@@ -1916,6 +2124,16 @@
               </button>
             `).join('')}
           </div>
+
+          <div class="grid grid-cols-2 gap-2 mt-2.5">
+            <button onclick="appState.spkluPriority='economy'; renderViewport();" class="py-2 rounded-xl border text-[10.5px] font-extrabold transition ${appState.spkluPriority !== 'fastest' ? 'bg-emerald-600 text-white border-emerald-600 shadow-sm' : 'bg-white/80 text-slate-600 border-slate-200'}">
+              💰 Hemat / Antre
+            </button>
+            <button onclick="appState.spkluPriority='fastest'; renderViewport();" class="py-2 rounded-xl border text-[10.5px] font-extrabold transition ${appState.spkluPriority === 'fastest' ? 'bg-pln-dark text-white border-pln-dark shadow-sm' : 'bg-white/80 text-slate-600 border-slate-200'}">
+              ⚡ Lebih Mahal / Minim Antrean
+            </button>
+          </div>
+          <p class="text-[9px] text-slate-400 mt-1">Urutan &amp; tarif vendor simulasi; tarif layanan mengikuti batas kelas daya.</p>
         </div>
 
         <div class="px-4 pt-3">
@@ -1936,6 +2154,7 @@
         <div class="px-4 py-3 space-y-3.5">
           ${list.map(st => {
             const summary = getStationCustomerSummary(st, activeVeh);
+            const recommendation = getStationRecommendation(st, activeVeh);
 
             return `
               <div class="glass-card rounded-3xl p-4 ${summary.canStartImmediately ? 'ring-1 ring-emerald-300/80' : ''}">
@@ -1954,6 +2173,17 @@
                   </div>
                   <div class="text-xs font-extrabold text-pln-dark bg-sky-500/10 px-2.5 py-1 rounded-full shrink-0">${st.distance} km</div>
                 </div>
+
+                ${recommendation ? `
+                  <div class="mt-2.5 rounded-xl bg-sky-50/80 border border-sky-100 px-3 py-2">
+                    <div class="text-[10px] font-extrabold text-pln-dark">
+                      ${appState.spkluPriority === 'fastest' ? '⚡ Rekomendasi minim antre' : '💰 Rekomendasi hemat'} · ${recommendation.quote.vendor.name}
+                    </div>
+                    <div class="text-[9.5px] font-semibold text-slate-600 mt-0.5">
+                      ${recommendation.quote.powerClass.label} ${recommendation.charger.powerKw} kW · ${formatRp(recommendation.quote.totalCost)} · antre ~${recommendation.quote.waitMinutes} mnt · cas ~${recommendation.quote.durationMin} mnt
+                    </div>
+                  </div>
+                ` : ''}
 
                 <!-- RINGKASAN STATUS SINGKAT -->
                 <div class="mt-3 rounded-2xl p-2.5 backdrop-blur-xs ${summary.canStartImmediately ? 'bg-emerald-500/10 border border-emerald-200/70' : 'bg-amber-500/10 border border-amber-200/70'}">
@@ -1986,6 +2216,7 @@
                     const isOffline = ch.status === 'Gangguan';
                     const portQueueCount = getChargerQueueCount(st.id, ch.id);
                     const isPortFree = ch.status === 'Tersedia' && portQueueCount === 0;
+                    const quote = getChargerQuote(activeVeh, ch, st.id);
 
                     const badgeText = isOffline
                       ? 'Gangguan'
@@ -2009,7 +2240,8 @@
                           </div>
                           <div>
                             <div class="text-xs font-extrabold text-slate-800">${ch.connector} · ${ch.powerKw} kW</div>
-                            <div class="text-[10px] font-semibold ${isMatch ? 'text-pln-teal' : 'text-slate-400'}">${isOffline ? 'Offline' : isMatch ? 'Cocok' : 'Beda Port'}</div>
+                            <div class="text-[9.5px] font-semibold text-pln-teal">${quote.vendor.name} · ${quote.powerClass.label}</div>
+                            <div class="text-[9px] font-semibold ${isMatch ? 'text-slate-500' : 'text-slate-400'}">${isOffline ? 'Offline' : isMatch ? `${formatRp(quote.totalCost)} · tunggu ${quote.waitMinutes} mnt · cas ${quote.durationMin} mnt` : 'Beda Port'}</div>
                           </div>
                         </div>
 
@@ -2053,6 +2285,7 @@
       appState.bookingDraft.stationId = station.id;
       appState.bookingDraft.chargerId = chosenCharger.id;
       appState.bookingDraft.targetSoc = Math.max(activeVeh.soc + 10, 80);
+      appState.bookingDraft.idleFeeAccepted = false;
 
       renderBookingModalContent();
       document.getElementById('booking-modal').classList.remove('hidden');
@@ -2069,6 +2302,9 @@
       const activeVeh = getActiveVehicle();
       const isCompatible = charger.connector === activeVeh.connector && charger.status !== 'Gangguan';
       const est = calculateEstimate(activeVeh, charger, draft);
+      const vendor = getChargerVendor(charger);
+      const powerClass = getChargerPowerClass(charger.powerKw);
+      const dynamicCapActive = getStationQueueCount(station.id) >= 3;
 
       const portQueues = appState.queues.filter(q => q.stationId === station.id && q.chargerId === charger.id);
       const portQueueCount = portQueues.length;
@@ -2106,6 +2342,7 @@
               ${isDirectCharge ? 'Tersedia' : `Antre ${portQueueCount}`}
             </span>
           </div>
+          <div class="text-[10px] font-bold text-slate-600 mb-2">${vendor.name} · ${powerClass.label} · biaya layanan ${formatRp(est.serviceFee)}</div>
 
           <div class="grid grid-cols-3 gap-2 text-center divide-x ${isDirectCharge ? 'divide-emerald-200' : 'divide-amber-200'}">
             <div>
@@ -2182,6 +2419,7 @@
               const isOff = ch.status === 'Gangguan';
               const qPort = getChargerQueueCount(station.id, ch.id);
               const isIdle = ch.status === 'Tersedia' && qPort === 0;
+              const quote = getChargerQuote(activeVeh, ch, station.id);
               return `
                 <button ${isOff ? 'disabled' : ''} onclick="appState.bookingDraft.chargerId='${ch.id}'; renderBookingModalContent();" class="p-2.5 rounded-2xl border text-left transition ${isOff ? 'opacity-50 bg-red-50/40 border-red-200 cursor-not-allowed' : selected ? 'border-pln-dark bg-cyan-50/75 ring-1 ring-pln-dark' : isIdle && match ? 'border-emerald-300 bg-emerald-50/35 hover:border-emerald-500' : 'border-slate-200/80 bg-white hover:border-slate-300'}">
                   <div class="flex items-center justify-between gap-1">
@@ -2193,6 +2431,8 @@
                   <div class="text-[11px] font-extrabold mt-1 ${match ? 'text-pln-dark' : 'text-slate-400'}">
                     ${ch.powerKw} kW
                   </div>
+                  <div class="text-[9px] font-bold text-slate-500 mt-1">${quote.vendor.name} · ${quote.powerClass.label}</div>
+                  <div class="text-[9px] font-extrabold text-pln-dark mt-0.5">${formatRp(quote.totalCost)} · ${quote.waitMinutes} mnt tunggu / ${quote.durationMin} mnt cas</div>
                 </button>
               `;
             }).join('')}
@@ -2290,6 +2530,17 @@
             </div>
           </div>
         </div>
+        <p class="text-[9px] leading-relaxed text-slate-500 mb-3">Estimasi energi ${formatRp(appState.tariffPerKwh)}/kWh. Tarif/vendor selain batas layanan adalah simulasi prototipe, bukan tarif resmi. Batas layanan mengikuti Kepmen ESDM 182.K/TL.04/MEM.S/2023: DC Fast maks. Rp25.000/sesi dan DC Ultra-Fast maks. Rp57.000/sesi (sebelum pajak).</p>
+        <div class="rounded-2xl border border-amber-200 bg-amber-50/90 p-3 mb-3 text-[10px] leading-relaxed text-amber-950">
+          <div class="font-extrabold text-[11px] mb-1">Aturan antrean &amp; Idle Fee</div>
+          <p>Dynamic cap 80% aktif jika ≥3 mobil menunggu di lokasi. Untuk target 100%, sistem akan mengarahkan ke SPKLU terdekat tanpa antrean.</p>
+          <p class="mt-1">Idle Fee Rp1.250/menit setelah tenggang 10 menit, maksimal Rp25.000/sesi; berlaku hanya saat baterai ≥80% dan ada antrean. Bebas biaya jika alat/notifikasi bermasalah. Keberatan dapat diajukan melalui bantuan/operator SPKLU.</p>
+          ${dynamicCapActive && draft.targetSoc > 80 ? '<p class="mt-1 font-extrabold text-red-700">Target di atas 80% akan dialihkan ke lokasi tanpa antrean saat konfirmasi.</p>' : ''}
+          <label class="mt-2 flex items-start gap-2 font-bold cursor-pointer">
+            <input type="checkbox" ${draft.idleFeeAccepted ? 'checked' : ''} onchange="appState.bookingDraft.idleFeeAccepted=this.checked; renderBookingModalContent();" class="mt-0.5 accent-pln-teal" />
+            <span>Saya memahami Dynamic Cap dan aturan Idle Fee sebelum mengecas atau masuk antrean.</span>
+          </label>
+        </div>
         <button ${!isCompatible ? 'disabled' : ''} onclick="confirmBookingOrQueue()" class="w-full py-3.5 rounded-full font-extrabold text-sm shadow-lg transition ${!isCompatible ? 'bg-slate-300 text-slate-500 cursor-not-allowed' : isDirectCharge ? 'bg-gradient-to-r from-emerald-600 to-teal-600 text-white' : 'bg-gradient-to-r from-[#0B638E] to-[#2AA3A6] text-white'}">
           ${isDirectCharge ? `⚡ Mulai Isi Daya` : `🎫 Ambil Antrean Ke-${portQueueCount + 1}`}
         </button>
@@ -2306,6 +2557,19 @@
 
       const draft = appState.bookingDraft;
       const station = appState.stations.find(s => s.id === draft.stationId);
+      if (!station) {
+        showToast('Lokasi SPKLU tidak ditemukan. Silakan pilih lokasi kembali.');
+        return;
+      }
+      if (!draft.idleFeeAccepted) {
+        showToast('Mohon setujui aturan Dynamic Cap dan Idle Fee sebelum melanjutkan.');
+        return;
+      }
+      if (getStationQueueCount(station.id) >= 3 && draft.targetSoc > 80) {
+        redirectToNearestNoQueueCharger();
+        return;
+      }
+
       const charger = station.chargers.find(c => c.id === draft.chargerId);
       const activeVeh = getActiveVehicle();
       const est = calculateEstimate(activeVeh, charger, draft);
@@ -2317,6 +2581,8 @@
 
       const portQueueCount = getChargerQueueCount(station.id, charger.id);
       const isDirectAvailable = charger.status === 'Tersedia' && portQueueCount === 0;
+      const vendor = getChargerVendor(charger);
+      const serviceFee = getChargerServiceFee(charger);
       appState.queueSeqCounter = (appState.queueSeqCounter || appState.queues.length + 1);
       const qNum = 'A-' + String(appState.queueSeqCounter).padStart(2, '0');
       appState.queueSeqCounter++;
@@ -2331,7 +2597,9 @@
         stationId: station.id,
         stationName: station.name,
         chargerId: charger.id,
-        chargerLabel: `${charger.connector} ${charger.powerKw} kW`,
+        chargerLabel: `${charger.connector} · ${getChargerPowerClass(charger.powerKw).label} ${charger.powerKw} kW`,
+        vendorName: vendor.name,
+        serviceFee,
         connector: charger.connector,
         powerKw: charger.powerKw,
         vehicleId: activeVeh.id,
@@ -2344,7 +2612,7 @@
         targetKwh: est.kwhNeeded,
         deliveredKwh: 0,
         estCost: est.totalCost,
-        runningCost: ADMIN_FEE,
+        runningCost: serviceFee,
         paymentMethod: draft.paymentMethod,
         stage: isDirectAvailable ? 'CALLED' : 'QUEUING',
         waitMinutesLeft: waitEst,
@@ -2505,6 +2773,10 @@
         `;
       }
 
+      if (s.stage === 'UNPLUG_GRACE' || s.stage === 'IDLE_FEE') {
+        return renderPostChargeSessionView(s);
+      }
+
       // STAGE === 'CHARGING'
       const pct = Math.min(100, Math.max(0, Math.round(s.currentSoc)));
       return `
@@ -2518,12 +2790,12 @@
             </div>
 
             <div class="mt-4 text-center">
-              <div class="text-5xl font-black tracking-tight tabular-nums">${pct}%</div>
+              <div id="charging-soc-percent" class="text-5xl font-black tracking-tight tabular-nums">${pct}%</div>
               <div class="text-xs text-cyan-100 mt-1">Target: <b>${s.targetSoc}%</b> · ${s.connector} (${s.powerKw} kW)</div>
             </div>
 
             <div class="w-full h-3.5 bg-white/20 rounded-full overflow-hidden p-0.5 mt-4">
-              <div class="h-full bg-pln-gold rounded-full charging-bar-anim transition-all duration-500" style="width:${pct}%"></div>
+              <div id="charging-soc-bar" class="h-full bg-pln-gold rounded-full charging-bar-anim transition-all duration-500" style="width:${pct}%"></div>
             </div>
           </div>
 
@@ -2534,11 +2806,11 @@
             </div>
             <div class="bg-white rounded-2xl p-3 border border-slate-200">
               <div class="text-[10px] text-slate-400 font-bold">Energi Terisi</div>
-              <div class="text-xs font-extrabold text-emerald-700 mt-0.5">${s.deliveredKwh.toFixed(1)} kWh</div>
+              <div id="charging-kwh" class="text-xs font-extrabold text-emerald-700 mt-0.5">${s.deliveredKwh.toFixed(1)} kWh</div>
             </div>
             <div class="bg-white rounded-2xl p-3 border border-slate-200">
               <div class="text-[10px] text-slate-400 font-bold">Biaya Berjalan</div>
-              <div class="text-xs font-extrabold text-pln-dark mt-0.5">${formatRp(s.runningCost)}</div>
+              <div id="charging-running-cost" class="text-xs font-extrabold text-pln-dark mt-0.5">${formatRp(s.runningCost)}</div>
             </div>
           </div>
 
@@ -2554,7 +2826,75 @@
           </div>
 
           <button onclick="completeChargingSession()" class="w-full py-3.5 rounded-full bg-red-600 hover:bg-red-700 text-white font-extrabold text-sm shadow-lg transition">
-            ⏹ Selesaikan &amp; Bayar Sekarang
+            Hentikan Pengecasan
+          </button>
+        </div>
+      `;
+    }
+
+    function renderPostChargeSessionView(session) {
+      const isGrace = session.stage === 'UNPLUG_GRACE';
+      const actualMinutes = Math.floor((session.idleElapsedSec || 0) / 60);
+      const eligibility = getIdleFeeEligibility(session);
+      const actualFee = calculateIdleFee(session, Math.floor((session.idleFeeEligibleSec || 0) / 60), session.idleFeeEligibleSec > 0);
+      const baseCost = session.energyCost + session.serviceFee;
+      const timerValue = isGrace ? session.unplugGraceRemainingSec : session.idleElapsedSec;
+      const timerColor = isGrace ? 'text-amber-900' : 'text-red-700';
+      const timerLabel = isGrace ? 'Waktu tersisa untuk mencabut charger' : 'Waktu lewat tenggang';
+      const eligibilityMessage = session.equipmentIssue
+        ? 'Idle Fee dibebaskan karena alat atau notifikasi mengalami gangguan.'
+        : session.idleFeeEligibleSec > 0
+          ? 'Idle Fee terakumulasi dan berhenti bertambah saat charger dicabut.'
+          : eligibility.isEligible
+            ? 'Idle Fee mulai setelah tenggang habis dan berhenti saat charger dicabut.'
+            : session.currentSoc < 80
+              ? 'Tidak ada biaya karena SOC di bawah 80%.'
+              : eligibility.equipmentIssue
+                ? 'Tidak ada biaya karena alat atau notifikasi mengalami gangguan.'
+                : 'Tidak ada biaya karena saat ini tidak ada antrean menunggu.';
+
+      return `
+        <div class="px-4 pt-3 pb-6 space-y-3">
+          <div class="rounded-3xl bg-gradient-to-br from-[#063954] via-[#0B638E] to-[#2AA3A6] text-white p-5 shadow-xl text-center">
+            <div class="inline-flex items-center gap-1.5 rounded-full bg-pln-gold text-slate-900 px-3 py-1 text-[10px] font-extrabold uppercase tracking-wide">
+              ${isGrace ? '✓ Pengisian Selesai' : '⚠ Cabut Charger'}
+            </div>
+            <h2 class="mt-3 text-xl font-black">${session.plate}</h2>
+            <p class="text-xs text-cyan-100 mt-1">${session.stationName} · ${session.connector} ${session.powerKw} kW</p>
+            <div class="mt-4 rounded-2xl bg-white/10 border border-white/15 p-3">
+              <div id="post-charge-timer-label" class="text-[11px] font-bold text-cyan-100">${timerLabel}</div>
+              <div id="post-charge-timer" class="text-4xl font-black tabular-nums mt-1 ${timerColor}">${formatTimer(timerValue)}</div>
+              <p class="text-[10px] text-cyan-50 mt-1">${isGrace ? 'Cabut konektor sebelum timer habis agar tidak terkena Idle Fee.' : 'Idle Fee berjalan sampai konektor dicabut.'}</p>
+            </div>
+          </div>
+
+          <div class="bg-white rounded-2xl border border-slate-200 p-3.5 space-y-3">
+            <div class="flex items-center justify-between">
+              <h3 class="text-xs font-extrabold text-slate-900">Waktu Cabut Charger</h3>
+            </div>
+            <div class="rounded-xl bg-slate-50 border border-slate-100 p-2.5 space-y-1">
+              <div class="flex justify-between text-[10px]"><span class="text-slate-500">Idle Fee aktual</span><b id="idle-fee-actual" class="text-amber-800">${formatRp(isGrace ? 0 : actualFee.fee)}</b></div>
+              <div class="flex justify-between text-[10px]"><span class="text-slate-500">Waktu lewat tenggang</span><b id="idle-fee-elapsed" class="text-slate-700">${actualMinutes} menit</b></div>
+              <div class="flex justify-between text-[10px]"><span class="text-slate-500">Total tagihan saat dicabut</span><b id="post-charge-total" class="text-pln-dark">${formatRp(baseCost + (isGrace ? 0 : actualFee.fee))}</b></div>
+              <p id="idle-fee-eligibility" class="text-[9px] text-slate-400">${eligibilityMessage}</p>
+              <p id="idle-fee-impact" class="text-[9px] text-slate-500">${eligibility.queuePresent ? 'Antrean berikutnya menunggu hingga konektor dicabut.' : 'Tidak ada antrean berikutnya yang terdampak.'}</p>
+              <p class="text-[9px] text-slate-400">Rp1.250/menit setelah tenggang, maksimal Rp25.000/sesi. Gangguan alat/notifikasi bebas biaya; ajukan keberatan melalui bantuan/operator SPKLU.</p>
+            </div>
+          </div>
+
+          <div class="bg-white rounded-2xl p-3 border border-slate-200 flex items-center justify-between text-xs">
+            <span class="font-bold text-slate-600">Kecepatan Simulasi:</span>
+            <div class="flex gap-1">
+              ${[1, 10, 50].map(sp => `
+                <button onclick="appState.simSpeed=${sp}; saveState(); renderViewport();" class="px-2.5 py-1 rounded-lg font-extrabold text-[11px] ${appState.simSpeed === sp ? 'bg-pln-dark text-white' : 'bg-slate-100 text-slate-600'}">
+                  ${sp}x
+                </button>
+              `).join('')}
+            </div>
+          </div>
+
+          <button onclick="unplugChargerAndFinalize()" class="w-full py-3.5 rounded-full bg-emerald-600 hover:bg-emerald-700 text-white font-extrabold text-sm shadow-lg transition">
+            🔌 Saya sudah mencabut charger
           </button>
         </div>
       `;
@@ -2624,21 +2964,70 @@
 
     function completeChargingSession() {
       const s = appState.activeSession;
-      if (!s) return;
+      if (!s || s.stage !== 'CHARGING') return;
       const finalKwh = Math.max(1.5, +s.deliveredKwh.toFixed(1));
-      const finalCost = Math.round(ADMIN_FEE + finalKwh * appState.tariffPerKwh);
       const endSoc = Math.min(100, Math.round(s.currentSoc));
+      const station = appState.stations.find(st => st.id === s.stationId);
+      const charger = station ? station.chargers.find(c => c.id === s.chargerId) : null;
+      s.serviceFee = s.serviceFee !== undefined
+        ? s.serviceFee
+        : charger ? getChargerServiceFee(charger) : ADMIN_FEE;
+      s.vendorName = s.vendorName || (charger ? getChargerVendor(charger).name : 'Operator SPKLU');
+      s.energyCost = Math.round(finalKwh * appState.tariffPerKwh);
+      s.runningCost = s.energyCost + s.serviceFee;
+      s.stage = 'UNPLUG_GRACE';
+      s.unplugGraceRemainingSec = 10 * 60;
+      s.idleElapsedSec = 0;
+      s.idleFeeEligibleSec = 0;
+      s.idleFee = 0;
+      s.chargeFinishedAt = Date.now();
+
+      const vehicle = appState.vehicles.find(v => v.id === s.vehicleId);
+      if (vehicle) vehicle.soc = endSoc;
+      if (charger && charger.occupant) {
+        charger.remMin = 0;
+        charger.occupant.soc = endSoc;
+        charger.occupant.kwh = finalKwh;
+      }
+
+      saveState();
+      renderViewport();
+      showToast('Pengisian selesai. Anda memiliki 10 menit untuk mencabut charger.');
+    }
+
+    function unplugChargerAndFinalize() {
+      const s = appState.activeSession;
+      if (!s || (s.stage !== 'UNPLUG_GRACE' && s.stage !== 'IDLE_FEE')) return;
+      finalizeChargingSession();
+    }
+
+    function finalizeChargingSession() {
+      const s = appState.activeSession;
+      if (!s || (s.stage !== 'UNPLUG_GRACE' && s.stage !== 'IDLE_FEE')) return;
+      const finalKwh = Math.max(1.5, +s.deliveredKwh.toFixed(1));
+      const endSoc = Math.min(100, Math.round(s.currentSoc));
+      const station = appState.stations.find(st => st.id === s.stationId);
+      const charger = station ? station.chargers.find(c => c.id === s.chargerId) : null;
+      const serviceFee = s.serviceFee !== undefined
+        ? s.serviceFee
+        : charger ? getChargerServiceFee(charger) : ADMIN_FEE;
+      const energyCost = s.energyCost !== undefined
+        ? s.energyCost
+        : Math.round(finalKwh * appState.tariffPerKwh);
+      const idleFeeResult = calculateIdleFee(
+        s,
+        Math.floor((s.idleFeeEligibleSec || 0) / 60),
+        s.idleFeeEligibleSec > 0
+      );
+      const finalCost = energyCost + serviceFee + idleFeeResult.fee;
 
       if (s.paymentMethod === 'Saldo PLN Wallet') {
         appState.walletBalance = Math.max(0, appState.walletBalance - finalCost);
       }
       appState.plnPoints += Math.max(10, Math.round(finalKwh));
 
-      const veh = appState.vehicles.find(v => v.id === s.vehicleId);
-      if (veh) veh.soc = endSoc;
-
-      const station = appState.stations.find(st => st.id === s.stationId);
-      const charger = station ? station.chargers.find(c => c.id === s.chargerId) : null;
+      const vehicle = appState.vehicles.find(v => v.id === s.vehicleId);
+      if (vehicle) vehicle.soc = endSoc;
       if (charger) {
         charger.status = 'Tersedia';
         charger.remMin = 0;
@@ -2650,13 +3039,20 @@
         date: new Date().toLocaleDateString('id-ID', { day: '2-digit', month: 'short', year: 'numeric' }) + ', ' + new Date().toTimeString().slice(0, 5) + ' WIB',
         userName: s.userName,
         stationName: s.stationName,
-        chargerLabel: `${s.connector} · ${s.powerKw} kW`,
+        chargerLabel: s.chargerLabel || `${s.connector} · ${s.powerKw} kW`,
+        vendorName: s.vendorName || (charger ? getChargerVendor(charger).name : 'Operator SPKLU'),
         vehicleName: s.vehicleName,
         plate: s.plate,
         startSoc: s.startSoc,
         endSoc,
         kwhDelivered: finalKwh,
         durationMin: Math.max(1, Math.round((s.elapsedSec || 60) / 60)),
+        energyCost,
+        serviceFee,
+        idleFee: idleFeeResult.fee,
+        unplugGraceMinutes: 10,
+        postGraceDelayMinutes: Math.floor((s.idleElapsedSec || 0) / 60),
+        idleFeeEligibleMinutes: Math.floor((s.idleFeeEligibleSec || 0) / 60),
         totalCost: finalCost,
         paymentMethod: s.paymentMethod
       };
@@ -2881,6 +3277,10 @@
 
     function openReceiptModal(trx) {
       const box = document.getElementById('receipt-modal-content');
+      const hasCostBreakdown = trx.energyCost !== undefined;
+      const energyCost = hasCostBreakdown ? trx.energyCost : Math.max(0, trx.totalCost - ADMIN_FEE);
+      const serviceFee = hasCostBreakdown ? trx.serviceFee : ADMIN_FEE;
+      const idleFee = hasCostBreakdown ? trx.idleFee : 0;
       box.innerHTML = `
         <div class="text-center pb-3 border-b border-dashed border-slate-200">
           <div class="w-12 h-12 rounded-2xl bg-emerald-100 text-emerald-700 flex items-center justify-center text-xl mx-auto mb-2">✓</div>
@@ -2891,10 +3291,17 @@
           <div class="flex justify-between"><span class="text-slate-500">Pelanggan</span><span class="font-bold text-slate-900">${trx.userName}</span></div>
           <div class="flex justify-between"><span class="text-slate-500">Lokasi SPKLU</span><span class="font-bold text-slate-900 text-right max-w-[180px]">${trx.stationName}</span></div>
           <div class="flex justify-between"><span class="text-slate-500">Unit Pengisian</span><span class="font-bold text-pln-dark">${trx.chargerLabel}</span></div>
+          <div class="flex justify-between"><span class="text-slate-500">Vendor</span><span class="font-bold text-slate-900 text-right">${trx.vendorName || 'Operator SPKLU'}</span></div>
           <div class="flex justify-between"><span class="text-slate-500">Kendaraan</span><span class="font-bold text-slate-900">${trx.vehicleName} (${trx.plate})</span></div>
           <div class="flex justify-between"><span class="text-slate-500">Baterai</span><span class="font-bold text-emerald-700">${trx.startSoc}% → ${trx.endSoc}%</span></div>
           <div class="flex justify-between"><span class="text-slate-500">Energi &amp; Durasi</span><span class="font-bold text-slate-900">${trx.kwhDelivered} kWh · ${trx.durationMin} mnt</span></div>
           <div class="flex justify-between"><span class="text-slate-500">Metode Bayar</span><span class="font-bold text-slate-900">${trx.paymentMethod}</span></div>
+        </div>
+        <div class="py-3 space-y-1.5 text-xs border-b border-dashed border-slate-200">
+          <div class="flex justify-between"><span class="text-slate-500">Biaya energi</span><span class="font-bold text-slate-800">${formatRp(energyCost)}</span></div>
+          <div class="flex justify-between"><span class="text-slate-500">Biaya layanan vendor</span><span class="font-bold text-slate-800">${formatRp(serviceFee)}</span></div>
+          <div class="flex justify-between"><span class="text-slate-500">Idle Fee</span><span class="font-bold text-amber-800">${formatRp(idleFee)}</span></div>
+          <p class="text-[9px] text-slate-400 pt-1">Vendor dan tarif mitra adalah data simulasi; pajak belum termasuk.</p>
         </div>
         <div class="pt-3 flex items-center justify-between">
           <span class="text-xs font-bold text-slate-500">Total Dibayar</span>
@@ -3211,10 +3618,15 @@
           const kwhStep = ((s.powerKw * 0.88) / 3600) * speed;
           s.deliveredKwh = +(s.deliveredKwh + kwhStep).toFixed(2);
           s.currentSoc = Math.min(s.targetSoc, s.startSoc + (s.deliveredKwh / s.capacity) * 100);
-          s.runningCost = Math.round(ADMIN_FEE + s.deliveredKwh * appState.tariffPerKwh);
 
           const station = appState.stations.find(st => st.id === s.stationId);
           const charger = station ? station.chargers.find(c => c.id === s.chargerId) : null;
+          const serviceFee = s.serviceFee !== undefined
+            ? s.serviceFee
+            : charger ? getChargerServiceFee(charger) : ADMIN_FEE;
+          s.serviceFee = serviceFee;
+          s.vendorName = s.vendorName || (charger ? getChargerVendor(charger).name : 'Operator SPKLU');
+          s.runningCost = Math.round(serviceFee + s.deliveredKwh * appState.tariffPerKwh);
           if (charger && charger.occupant) {
             charger.occupant.soc = Math.round(s.currentSoc);
             charger.occupant.kwh = +s.deliveredKwh.toFixed(1);
@@ -3225,7 +3637,40 @@
             return;
           }
           saveState();
-          if (appState.appMode === 'user' && appState.activeTab === 'active') renderViewport();
+          if (appState.appMode === 'user' && appState.activeTab === 'active') updateChargingSessionDisplay(s);
+        } else if (s.stage === 'UNPLUG_GRACE') {
+          const speed = appState.simSpeed || 10;
+          s.unplugGraceRemainingSec = Math.max(0, (s.unplugGraceRemainingSec || 10 * 60) - speed);
+          if (s.unplugGraceRemainingSec === 0) {
+            s.stage = 'IDLE_FEE';
+            s.idleElapsedSec = 0;
+          }
+          saveState();
+          if (appState.appMode === 'user' && appState.activeTab === 'active') {
+            if (s.stage === 'IDLE_FEE') {
+              renderViewport();
+              showToast('Masa tenggang habis. Idle Fee mulai berjalan sampai charger dicabut.');
+            } else {
+              updatePostChargeDisplay(s);
+            }
+          }
+        } else if (s.stage === 'IDLE_FEE') {
+          const speed = appState.simSpeed || 10;
+          s.idleElapsedSec = (s.idleElapsedSec || 0) + speed;
+          const eligibility = getIdleFeeEligibility(s);
+          if (eligibility.equipmentIssue) {
+            s.equipmentIssue = true;
+            s.idleFeeEligibleSec = 0;
+          } else if (eligibility.isEligible && !s.equipmentIssue) {
+            s.idleFeeEligibleSec = (s.idleFeeEligibleSec || 0) + speed;
+          }
+          s.idleFee = calculateIdleFee(
+            s,
+            Math.floor((s.idleFeeEligibleSec || 0) / 60),
+            s.idleFeeEligibleSec > 0
+          ).fee;
+          saveState();
+          if (appState.appMode === 'user' && appState.activeTab === 'active') updatePostChargeDisplay(s);
         }
       }
 
