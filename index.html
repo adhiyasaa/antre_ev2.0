@@ -39,6 +39,65 @@
       min-height: 100dvh;
       font-family: 'Plus Jakarta Sans', sans-serif;
     }
+    button:not(:disabled) {
+      transition: transform 180ms cubic-bezier(0.2, 0.8, 0.2, 1), box-shadow 180ms ease, filter 180ms ease, color 180ms ease, background-color 180ms ease, border-color 180ms ease, opacity 180ms ease;
+    }
+    button:not(:disabled):active {
+      transform: scale(0.96);
+    }
+    .cursor-pointer:not(button) {
+      transition: transform 180ms cubic-bezier(0.2, 0.8, 0.2, 1), box-shadow 180ms ease, filter 180ms ease;
+    }
+    .cursor-pointer:not(button):active {
+      transform: scale(0.985);
+    }
+    button:focus-visible {
+      outline: 2px solid #00A2E9;
+      outline-offset: 3px;
+    }
+    @media (hover: hover) and (prefers-reduced-motion: no-preference) {
+      button:not(:disabled):hover {
+        filter: brightness(1.04);
+      }
+    }
+    @keyframes viewEnter {
+      from { opacity: 0; transform: translate3d(0, 14px, 0) scale(0.99); filter: blur(3px); }
+      to { opacity: 1; transform: translate3d(0, 0, 0) scale(1); filter: blur(0); }
+    }
+    @keyframes screenEnter {
+      from { opacity: 0; transform: translate3d(0, 10px, 0) scale(0.99); filter: blur(3px); }
+      to { opacity: 1; transform: translate3d(0, 0, 0) scale(1); filter: blur(0); }
+    }
+    @keyframes backdropEnter {
+      from { opacity: 0; }
+      to { opacity: 1; }
+    }
+    @keyframes panelEnter {
+      from { opacity: 0; transform: translate3d(0, 22px, 0) scale(0.985); }
+      to { opacity: 1; transform: translate3d(0, 0, 0) scale(1); }
+    }
+    #main-viewport.view-enter {
+      animation: viewEnter 360ms cubic-bezier(0.2, 0.8, 0.2, 1) both;
+    }
+    .screen-enter {
+      animation: screenEnter 380ms cubic-bezier(0.2, 0.8, 0.2, 1) both;
+    }
+    .modal-backdrop:not(.hidden) {
+      animation: backdropEnter 200ms ease-out both;
+    }
+    .modal-backdrop:not(.hidden) > .modal-panel {
+      animation: panelEnter 320ms cubic-bezier(0.2, 0.8, 0.2, 1) both;
+    }
+    @media (prefers-reduced-motion: reduce) {
+      *,
+      *::before,
+      *::after {
+        animation-duration: 0.01ms !important;
+        animation-iteration-count: 1 !important;
+        scroll-behavior: auto !important;
+        transition-duration: 0.01ms !important;
+      }
+    }
     @media (max-width: 639px) {
       html,
       body {
@@ -296,8 +355,8 @@
       </nav>
 
       <!-- MODAL 1: OUT-OF-SCOPE FEATURE NOTICE -->
-      <div id="oos-modal" class="hidden absolute inset-0 bg-slate-900/60 backdrop-blur-[2px] z-50 flex items-end sm:items-center justify-center p-4">
-        <div class="bg-white w-full rounded-3xl p-6 shadow-2xl border border-slate-100 transform transition-all">
+      <div id="oos-modal" onclick="if(event.target===this) closeOutOfScopeModal()" class="modal-backdrop hidden absolute inset-0 bg-slate-900/60 backdrop-blur-[2px] z-50 flex items-end sm:items-center justify-center p-4">
+        <div class="modal-panel bg-white w-full rounded-3xl p-6 shadow-2xl border border-slate-100 transform transition-all">
           <div class="w-12 h-12 rounded-2xl bg-amber-100 text-amber-600 flex items-center justify-center mb-4">
             <svg class="w-6 h-6" fill="none" stroke="currentColor" stroke-width="2.3" viewBox="0 0 24 24">
               <path stroke-linecap="round" stroke-linejoin="round" d="M13 16h-1v-4h-1m1-4h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z"/>
@@ -318,8 +377,8 @@
       </div>
 
       <!-- MODAL 2: QUICK VEHICLE SWITCHER MODAL -->
-      <div id="vehicle-switch-modal" class="hidden absolute inset-0 bg-slate-900/60 backdrop-blur-[2px] z-50 flex items-end justify-center">
-        <div class="bg-white w-full rounded-t-3xl p-5 pb-7 shadow-2xl max-h-[80%] overflow-y-auto">
+      <div id="vehicle-switch-modal" onclick="if(event.target===this) closeVehicleSwitchModal()" class="modal-backdrop hidden absolute inset-0 bg-slate-900/60 backdrop-blur-[2px] z-50 flex items-end justify-center">
+        <div class="modal-panel bg-white w-full rounded-t-3xl p-5 pb-7 shadow-2xl max-h-[80%] overflow-y-auto">
           <div class="w-10 h-1 bg-slate-300 rounded-full mx-auto mb-4"></div>
           <div class="flex items-center justify-between mb-3">
             <h3 class="text-base font-extrabold text-slate-900">Pilih Kendaraan Aktif</h3>
@@ -333,8 +392,8 @@
       </div>
 
       <!-- MODAL 3: ADD / EDIT VEHICLE FORM MODAL -->
-      <div id="vehicle-form-modal" class="hidden absolute inset-0 bg-slate-900/60 backdrop-blur-[2px] z-50 flex items-end justify-center">
-        <div class="bg-white w-full rounded-t-3xl p-5 pb-7 shadow-2xl max-h-[90%] overflow-y-auto">
+      <div id="vehicle-form-modal" onclick="if(event.target===this) closeVehicleFormModal()" class="modal-backdrop hidden absolute inset-0 bg-slate-900/60 backdrop-blur-[2px] z-50 flex items-end justify-center">
+        <div class="modal-panel bg-white w-full rounded-t-3xl p-5 pb-7 shadow-2xl max-h-[90%] overflow-y-auto">
           <div class="w-10 h-1 bg-slate-300 rounded-full mx-auto mb-3"></div>
           <div class="flex items-center justify-between mb-3">
             <h3 id="veh-form-title" class="text-base font-extrabold text-slate-900">Tambah Kendaraan Listrik</h3>
@@ -398,17 +457,17 @@
       </div>
 
       <!-- MODAL 4: CHARGING CONFIGURATOR & BOOKING SHEET -->
-      <div id="booking-modal" class="hidden absolute inset-0 bg-slate-900/60 backdrop-blur-[2px] z-50 flex items-end justify-center">
-        <div id="booking-modal-content" class="bg-white w-full rounded-t-3xl p-5 pb-7 shadow-2xl max-h-[92%] overflow-y-auto no-scrollbar"></div>
+      <div id="booking-modal" onclick="if(event.target===this) closeBookingModal()" class="modal-backdrop hidden absolute inset-0 bg-slate-900/60 backdrop-blur-[2px] z-50 flex items-end justify-center">
+        <div id="booking-modal-content" class="modal-panel bg-white w-full rounded-t-3xl p-5 pb-7 shadow-2xl max-h-[92%] overflow-y-auto no-scrollbar"></div>
       </div>
 
       <!-- MODAL 5: DIGITAL RECEIPT MODAL -->
-      <div id="receipt-modal" class="hidden absolute inset-0 bg-slate-900/60 backdrop-blur-[2px] z-50 flex items-center justify-center p-4">
-        <div id="receipt-modal-content" class="bg-white w-full rounded-3xl p-6 shadow-2xl border border-slate-100 max-h-[90%] overflow-y-auto"></div>
+      <div id="receipt-modal" onclick="if(event.target===this) this.classList.add('hidden')" class="modal-backdrop hidden absolute inset-0 bg-slate-900/60 backdrop-blur-[2px] z-50 flex items-center justify-center p-4">
+        <div id="receipt-modal-content" class="modal-panel bg-white w-full rounded-3xl p-6 shadow-2xl border border-slate-100 max-h-[90%] overflow-y-auto"></div>
       </div>
 
       <!-- MODAL 6: INTERACTIVE LASER QR SCANNER MODAL -->
-      <div id="qr-scanner-modal" class="hidden absolute inset-0 bg-slate-950/90 backdrop-blur-md z-50 flex flex-col justify-between p-5 text-white">
+      <div id="qr-scanner-modal" onclick="if(event.target===this) closeQrScannerModal()" class="modal-backdrop hidden absolute inset-0 bg-slate-950/90 backdrop-blur-md z-50 flex flex-col justify-between p-5 text-white">
         <div class="flex items-center justify-between pt-2">
           <div>
             <span class="text-[10px] font-extrabold uppercase tracking-widest text-pln-gold">PLN Charge EV · Smart Scanner</span>
@@ -504,8 +563,8 @@
     <div id="admin-viewport" class="flex-1 overflow-y-auto p-5 space-y-5"></div>
 
     <!-- ADMIN MODAL: WALK-IN BOOKING -->
-    <div id="admin-walkin-modal" class="hidden fixed inset-0 bg-slate-900/60 backdrop-blur-[2px] z-50 flex items-center justify-center p-4">
-      <div class="bg-white w-full max-w-md rounded-3xl p-6 shadow-2xl border border-slate-100">
+    <div id="admin-walkin-modal" onclick="if(event.target===this) this.classList.add('hidden')" class="modal-backdrop hidden fixed inset-0 bg-slate-900/60 backdrop-blur-[2px] z-50 flex items-center justify-center p-4">
+      <div class="modal-panel bg-white w-full max-w-md rounded-3xl p-6 shadow-2xl border border-slate-100">
         <div class="flex items-center justify-between mb-4">
           <h3 class="text-base font-extrabold text-slate-900">Walk-In Quick Charge Operator</h3>
           <button onclick="document.getElementById('admin-walkin-modal').classList.add('hidden')" class="text-xs font-bold text-slate-400 hover:text-slate-700">✕</button>
@@ -547,8 +606,8 @@
     </div>
 
     <!-- ADMIN MODAL: ADD NEW SPKLU STATION -->
-    <div id="admin-add-station-modal" class="hidden fixed inset-0 bg-slate-900/60 backdrop-blur-[2px] z-50 flex items-center justify-center p-4">
-      <div class="bg-white w-full max-w-md rounded-3xl p-6 shadow-2xl border border-slate-100">
+    <div id="admin-add-station-modal" onclick="if(event.target===this) this.classList.add('hidden')" class="modal-backdrop hidden fixed inset-0 bg-slate-900/60 backdrop-blur-[2px] z-50 flex items-center justify-center p-4">
+      <div class="modal-panel bg-white w-full max-w-md rounded-3xl p-6 shadow-2xl border border-slate-100">
         <div class="flex items-center justify-between mb-4">
           <h3 class="text-base font-extrabold text-slate-900">Tambah Charging Hub SPKLU Baru</h3>
           <button onclick="document.getElementById('admin-add-station-modal').classList.add('hidden')" class="text-xs font-bold text-slate-400 hover:text-slate-700">✕</button>
@@ -1139,6 +1198,12 @@
       }, 420);
     }
 
+    function replayEntryAnimation(element, className) {
+      element.classList.remove(className);
+      void element.offsetWidth;
+      element.classList.add(className);
+    }
+
     function switchAppMode(mode) {
       appState.appMode = mode;
       saveState();
@@ -1154,6 +1219,7 @@
       if (mode === 'admin') {
         userWrapper.classList.add('hidden');
         adminWrapper.classList.remove('hidden');
+        replayEntryAnimation(adminWrapper, 'screen-enter');
         if (btnAdmin) btnAdmin.className = 'px-3 py-1.5 rounded-lg text-[11px] font-extrabold transition flex items-center gap-1.5 bg-pln-teal text-white shadow';
         if (btnUser) btnUser.className = 'px-3 py-1.5 rounded-lg text-[11px] font-extrabold transition flex items-center gap-1.5 text-slate-300 hover:text-white';
         if (mobBtnAdmin) mobBtnAdmin.className = 'px-3 py-2 rounded-xl text-[11px] font-extrabold text-left flex items-center justify-between bg-pln-teal text-white';
@@ -1164,6 +1230,7 @@
       } else {
         adminWrapper.classList.add('hidden');
         userWrapper.classList.remove('hidden');
+        replayEntryAnimation(userWrapper, 'screen-enter');
         if (btnUser) btnUser.className = 'px-3 py-1.5 rounded-lg text-[11px] font-extrabold transition flex items-center gap-1.5 bg-pln-teal text-white shadow';
         if (btnAdmin) btnAdmin.className = 'px-3 py-1.5 rounded-lg text-[11px] font-extrabold transition flex items-center gap-1.5 text-slate-300 hover:text-white';
         if (mobBtnUser) mobBtnUser.className = 'px-3 py-2 rounded-xl text-[11px] font-extrabold text-left flex items-center justify-between bg-pln-teal text-white';
@@ -1199,20 +1266,25 @@
         if (vp) vp.className = 'flex-1 overflow-y-auto no-scrollbar pb-24 relative';
       }
 
-      renderViewport();
+      renderViewport(true);
     }
 
-    function renderViewport() {
+    function renderViewport(animate = false) {
       const vp = document.getElementById('main-viewport');
       if (!vp) return;
       const tab = appState.activeTab || 'home';
 
+      if (animate) vp.classList.remove('view-enter');
       if (tab === 'home') vp.innerHTML = renderHomeView();
       else if (tab === 'spklu') vp.innerHTML = renderSpkluView();
       else if (tab === 'active') vp.innerHTML = renderActiveSessionView();
       else if (tab === 'vehicles') vp.innerHTML = renderVehiclesView();
       else if (tab === 'rewards') vp.innerHTML = renderRewardsView();
       else if (tab === 'profile') vp.innerHTML = renderHistoryProfileView();
+      if (animate) {
+        void vp.offsetWidth;
+        vp.classList.add('view-enter');
+      }
 
       updateTopBadges();
     }
@@ -2699,15 +2771,35 @@
     function openVehicleSwitchModal() {
       const listEl = document.getElementById('quick-vehicle-list');
       listEl.innerHTML = appState.vehicles.map(v => `
-        <button onclick="appState.activeVehicleId='${v.id}'; saveState(); closeVehicleSwitchModal(); renderViewport(); showToast('Kendaraan aktif: ${v.name}');" class="w-full p-3 rounded-2xl border text-left flex items-center justify-between ${v.id === appState.activeVehicleId ? 'border-pln-teal bg-teal-50/60' : 'border-slate-200'}">
-          <div>
-            <div class="text-xs font-extrabold text-slate-900">${v.name}</div>
-            <div class="text-[11px] text-slate-500">${v.plate} · ${v.connector} · ${v.capacity} kWh</div>
+        <div class="rounded-2xl border ${v.id === appState.activeVehicleId ? 'border-pln-teal bg-teal-50/60' : 'border-slate-200'}">
+          <button onclick="appState.activeVehicleId='${v.id}'; saveState(); closeVehicleSwitchModal(); renderViewport(); showToast('Kendaraan aktif: ${v.name}');" class="w-full p-3 text-left flex items-center justify-between">
+            <div>
+              <div class="text-xs font-extrabold text-slate-900">${v.name}</div>
+              <div class="text-[11px] text-slate-500">${v.plate} · ${v.connector} · ${v.capacity} kWh</div>
+            </div>
+            <span id="quick-vehicle-soc-summary-${v.id}" class="text-xs font-extrabold text-pln-dark">${v.id === appState.activeVehicleId ? 'Aktif · ' : ''}${v.soc}%</span>
+          </button>
+          <div class="px-3 pb-3">
+            <label for="quick-vehicle-soc-${v.id}" class="flex items-center justify-between text-[10.5px] font-bold text-slate-600">
+              <span>Indikator baterai</span>
+              <span id="quick-vehicle-soc-value-${v.id}" class="text-emerald-700">${v.soc}%</span>
+            </label>
+            <input id="quick-vehicle-soc-${v.id}" type="range" min="1" max="99" step="1" value="${v.soc}" aria-label="Atur indikator baterai ${v.name}" oninput="updateVehicleSoc('${v.id}', this.value)" onchange="saveState()" class="mt-1.5 accent-emerald-600" />
           </div>
-          <span class="text-xs font-extrabold text-pln-dark">${v.soc}%</span>
-        </button>
+        </div>
       `).join('');
       document.getElementById('vehicle-switch-modal').classList.remove('hidden');
+    }
+
+    function updateVehicleSoc(vehicleId, value) {
+      const vehicle = appState.vehicles.find(item => item.id === vehicleId);
+      if (!vehicle) return;
+
+      vehicle.soc = Math.min(99, Math.max(1, parseInt(value, 10) || 1));
+      const valueEl = document.getElementById(`quick-vehicle-soc-value-${vehicleId}`);
+      if (valueEl) valueEl.textContent = `${vehicle.soc}%`;
+      const summaryEl = document.getElementById(`quick-vehicle-soc-summary-${vehicleId}`);
+      if (summaryEl) summaryEl.textContent = `${vehicle.id === appState.activeVehicleId ? 'Aktif · ' : ''}${vehicle.soc}%`;
     }
 
     function closeVehicleSwitchModal() {
@@ -3148,6 +3240,3 @@
   </script>
 </body>
 </html>
-```
-
-All missing functions and UI controllers in `index.html` have been restored so the entire application boots and runs cleanly.
