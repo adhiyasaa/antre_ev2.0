@@ -1735,9 +1735,9 @@
 
         <!-- SWIPEABLE HISTORY PENGECASAN CAROUSEL -->
         <div class="-mt-24 relative z-20">
-          <div id="history-carousel-track" onscroll="onHistoryCarouselScroll(this)" class="flex gap-4 sm:gap-3 overflow-x-auto no-scrollbar px-5 sm:px-4 pb-1.5 snap-x snap-mandatory scroll-smooth scroll-px-5 sm:scroll-px-4">
+          <div id="history-carousel-track" onscroll="onHistoryCarouselScroll(this)" class="flex gap-4 sm:gap-3 overflow-x-auto no-scrollbar px-[8vw] sm:px-4 pb-1.5 snap-x snap-mandatory scroll-smooth scroll-px-[8vw] sm:scroll-px-4">
             ${historyList.map((trx, idx) => `
-              <div class="snap-center min-w-[88%] glass-surface glossy-card rounded-3xl sm:rounded-2xl p-4 border border-white/90 shrink-0 flex flex-col justify-between shadow-md">
+              <div class="snap-center w-[84vw] min-w-[84vw] max-w-[84vw] sm:w-auto sm:min-w-[88%] sm:max-w-none glass-surface glossy-card rounded-3xl sm:rounded-2xl p-4 border border-white/90 shrink-0 flex flex-col justify-between shadow-md">
                 <div>
                   <div class="flex items-center justify-between gap-2">
                     <div class="flex items-center gap-2">
@@ -1792,7 +1792,7 @@
               </div>
             `).join('')}
 
-            <div class="snap-center min-w-[88%] glass-surface glossy-card rounded-3xl sm:rounded-2xl p-4 border border-amber-200/80 shrink-0 flex flex-col justify-between shadow-md">
+            <div class="snap-center w-[84vw] min-w-[84vw] max-w-[84vw] sm:w-auto sm:min-w-[88%] sm:max-w-none glass-surface glossy-card rounded-3xl sm:rounded-2xl p-4 border border-amber-200/80 shrink-0 flex flex-col justify-between shadow-md">
               <div>
                 <div class="flex items-center justify-between">
                   <div class="flex items-center gap-2">
